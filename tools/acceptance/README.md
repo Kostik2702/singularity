@@ -3,6 +3,7 @@
 - `acc-lib.sh` — a bash library for the lead's and the tester's acceptance: a private copy of the project tree (`copy_from_base`, `copy_tree`), plants in that copy (`plant_swap`/`plant_restore`/`plant_run`/`plant_run_pw`), the lead's DIFF file (`lead_diff`) and its sha file (`diff_sha`) for the brief and the tester's checks of it (`src_matches_brief`), the tester's registered edits of existing files (`tester_edit`), the checks that close a run (`copy_inputs_intact`, `src_untouched`), `run`, Playwright on the issued port (`pwsetup`, `pw`) and the repository snapshot (`snapshot_repo`/`repo_untouched`). Sourced from bash only.
 - `brief-common.md` — the executor's common rules; it goes into the brief, the project-specific values come from the brief's Environment section.
 - `project.example.sh` — a sample project config (sys-design-app values).
+- `engine.conf.sh` — the config for the engine repository itself: `ACC_PROJECT_CONF=<repo>/tools/acceptance/engine.conf.sh`. Tests in a copy run as `.venv/bin/python -m pytest ...` from the copy's root (the current directory comes first on `sys.path`, so `import singularity` resolves to the copy, not to the editable install of the repository).
 
 ## Connect a project
 
