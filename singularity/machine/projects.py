@@ -15,7 +15,9 @@ from pathlib import Path
 from typing import Any
 
 RESERVED_IDS = {"general", "personal"}
-_KNOWN_ENTRY_KEYS = {"path", "group", "about", "ticket_prefix"}
+# Keys a registered project may lack until set (`mb config set` may add them).
+OPTIONAL_ENTRY_KEYS = frozenset({"wip_limit"})
+_KNOWN_ENTRY_KEYS = {"path", "group", "about", "ticket_prefix"} | OPTIONAL_ENTRY_KEYS
 
 
 def validate_projects(data: dict[str, Any]) -> dict[str, list[str]]:
@@ -80,6 +82,14 @@ def validate_projects(data: dict[str, Any]) -> dict[str, list[str]]:
                               f"by '{claimed_prefixes[prefix]}'")
             else:
                 claimed_prefixes[prefix] = pid
+
+        wip = entry.get("wip_limit")
+        if "wip_limit" in entry:
+            if isinstance(wip, bool) or not isinstance(wip, int):
+                errors.append(f"projects.{pid}.wip_limit: expected an integer, "
+                              f"got {type(wip).__name__}")
+            elif not (1 <= wip <= 100):
+                errors.append(f"projects.{pid}.wip_limit: {wip!r} out of range [1, 100]")
 
         unknown = set(entry) - _KNOWN_ENTRY_KEYS
         if unknown:

@@ -141,6 +141,64 @@ def test_walking_through_a_scalar_is_an_error(data):
         set_config_key(data, "model.nested.key", "x")
 
 
+# --- optional per-project key: wip_limit (SING-69) ---------------------------
+
+def test_wip_limit_can_be_set_on_a_registered_project(data):
+    out = set_config_key(data, "projects.singularity.wip_limit", 7)
+    assert out["projects"]["singularity"]["wip_limit"] == 7
+    assert out["projects"]["singularity"]["path"] == r"E:\Singularity"
+    assert "wip_limit" not in data["projects"]["singularity"], "input not mutated"
+
+
+def test_wip_limit_on_an_unregistered_project_is_refused(data):
+    with pytest.raises(ConfigKeyError) as exc:
+        set_config_key(data, "projects.nope.wip_limit", 7)
+    assert "no such config section" in str(exc.value)
+
+
+def test_other_missing_project_keys_are_still_refused(data):
+    with pytest.raises(ConfigKeyError):
+        set_config_key(data, "projects.singularity.colour", "red")
+
+
+@pytest.mark.parametrize("bad", [0, 101, "5", True, 2.5, -1])
+def test_validate_rejects_a_bad_project_wip_limit(data, bad):
+    from singularity.config import validate_config
+    cand = set_config_key(data, "projects.singularity.wip_limit", bad)
+    errs = validate_config(cand)["errors"]
+    assert any("projects.singularity.wip_limit" in e for e in errs), errs
+
+
+@pytest.mark.parametrize("good", [1, 4, 100])
+def test_validate_accepts_a_good_project_wip_limit(data, good):
+    from singularity.config import validate_config
+    res = validate_config(set_config_key(data, "projects.singularity.wip_limit", good))
+    assert not any("wip_limit" in e for e in res["errors"]), res
+    assert not any("wip_limit" in w for w in res["warnings"]), res
+
+
+def test_cli_set_wip_limit_accepts_and_persists(wired, cfg, data):
+    cfg.data = dict(data)
+    assert cli.main(["config", "set", "projects.singularity.wip_limit", "7"]) == 0
+    import singularity.config as config_mod
+    on_disk = json.loads(config_mod.CONFIG_FILE.read_text(encoding="utf-8"))
+    assert on_disk["projects"]["singularity"]["wip_limit"] == 7
+
+
+@pytest.mark.parametrize("raw", ["0", "101", '"5"', "true"])
+def test_cli_set_wip_limit_rejects_bad_values(wired, cfg, data, capsys, raw):
+    cfg.data = dict(data)
+    assert cli.main(["config", "set", "projects.singularity.wip_limit", raw]) == 1
+    assert "wip_limit" in capsys.readouterr().err
+    assert "wip_limit" not in cfg.data["projects"]["singularity"]
+
+
+def test_cli_set_wip_limit_refuses_unregistered_project(wired, cfg, data, capsys):
+    cfg.data = dict(data)
+    assert cli.main(["config", "set", "projects.nope.wip_limit", "5"]) == 1
+    assert "no such config section" in capsys.readouterr().err
+
+
 # --- reading -----------------------------------------------------------------
 
 def test_get_config_key_reads_nested_and_indexed(data):

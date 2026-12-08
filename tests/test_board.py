@@ -152,6 +152,15 @@ def test_rule3_wip_limit_and_epics_do_not_count(wired, cfg, capsys):
     assert run_json(capsys, "move", c, "in-progress")[0] == 0
 
 
+def test_project_wip_limit_beats_global_and_global_is_the_fallback(cfg):
+    cfg.data["board_wip_limit"] = 2
+    cfg.data["projects"]["p"]["wip_limit"] = 9
+    assert bd.wip_limit(cfg.get, "p") == 9
+    assert bd.wip_limit(cfg.get, "other") == 2          # no entry: global
+    cfg.data["projects"]["p"]["wip_limit"] = True        # bool is not a limit
+    assert bd.wip_limit(cfg.get, "p") == 2
+
+
 def test_default_wip_limit_is_four(cfg):
     assert bd.wip_limit(cfg.get, "p") == 4
 

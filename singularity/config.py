@@ -394,7 +394,10 @@ def set_config_key(data: dict[str, Any], key: str, value: Any) -> dict[str, Any]
     else:
         if not isinstance(node, dict):
             raise ConfigKeyError(f"{key}: `{parent}` is not a section")
-        if last not in node:
+        from .machine.projects import OPTIONAL_ENTRY_KEYS
+        optional = (len(path) == 3 and path[0] == "projects"
+                    and last in OPTIONAL_ENTRY_KEYS)
+        if last not in node and not optional:
             raise ConfigKeyError(
                 f"{key}: `{parent}` has no key `{last}` (present: "
                 f"{', '.join(sorted(map(str, node))) or '(none)'})")

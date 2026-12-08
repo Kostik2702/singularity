@@ -79,6 +79,18 @@ def test_unknown_entry_key_is_a_warning_not_error():
     assert any("totally_unknown" in w for w in res["warnings"])
 
 
+@pytest.mark.parametrize("bad", [0, 101, "5", True, 2.5, -1])
+def test_wip_limit_must_be_an_int_1_to_100(bad):
+    r = validate_projects({"projects": {"a": {"path": "/x/a", "wip_limit": bad}}})
+    assert any("projects.a.wip_limit" in e for e in r["errors"]), r
+
+
+@pytest.mark.parametrize("good", [1, 4, 100])
+def test_wip_limit_valid_is_known_not_warned(good):
+    r = validate_projects({"projects": {"a": {"path": "/x/a", "wip_limit": good}}})
+    assert r == {"errors": [], "warnings": []}
+
+
 def test_invalid_id_type_is_an_error():
     res = validate_projects({"projects": {"": {"path": "D:/x"}}})
     assert any("invalid id" in e for e in res["errors"])
