@@ -30,6 +30,7 @@
    - the ticket source for the pilot and the shadow mode (Q13–Q14);
    - whether to enable the code graph globally (Q9).
 8. The §11 questions were closed by the owner's decision on 2026-12-07 (all as recommended); rollout — tickets SING-43..51, SSD-164.
+9. The pilot (SING-51) ended with the owner's decision on 2026-12-08: ACCEPT, T-full on opus · high; T-lite takes its model from Jev at effort medium. Where §8, §9.5 and §11 (Q8, Q10) still read "sonnet" or "sonnet + reviewer", the 2026-12-08 decision outranks them (§8, §10.4).
 
 ## How to read references
 
@@ -480,8 +481,8 @@ Neighbours' changes in the rest of the tree are a line in the report, not an inv
 
 | Parameter | Value | Rationale |
 |---|---|---|
-| model | **sonnet** | All findings of the SSD-1 testers (SSD-41, 42, 43, 44, 46) came on sonnet medium [K §4]. Findings by reading code in the risk class were made by opus [T §3.5], and it runs in parallel as the reviewer |
-| effort | **T-lite — medium; T-full — high** | medium is confirmed by the facts. high for T-full is a **hypothesis**: the table plants and the charter need more reasoning; tested in the pilot. The argument "one rework was on high" was withdrawn [C Q1] |
+| model | **T-full — opus; T-lite — the model from Jev, else sonnet** (the frontmatter default stays `sonnet`; the lead names the model at the spawn, `team-lead/SKILL.md` §3) | Decision of the owner, 2026-12-08, after the pilot. T-full: sonnet · high took 58, 82 and 93 calls against the norm of 60 (2 of 3 over), opus · high took 39–53 at the same depth. T-lite: opus · medium 33–41 calls (+6–8 for a re-check), sonnet · medium 16–25; both inside the norm of 40. Source: SING-36 feed, 2026-12-08 12:34 (M6). Before the pilot: all findings of the SSD-1 testers came on sonnet medium [K §4] |
+| effort | **T-lite — medium; T-full — high** | The level fixes the effort, and at T-full the model too; only at T-lite does Jev give the model, never the effort. medium is confirmed by the facts and by the pilot (M6). high for T-full was a hypothesis and is now confirmed by the pilot: the lead's own plant was green after the tester's ACCEPT in 0 of 6 T-full tickets (M1, SING-36 feed 12:34) |
 | maxTurns | **100** in the frontmatter — a hard ceiling | The working budget is set by the brief: T-lite ≤ 40 calls, T-full ≤ 60, then a handoff (`AGENT_SHARED_PREAMBLE.md` §6). Basis: the SSD-45 tester without plants and re-verifications took 42 calls [T §4]. A ceiling of 100 leaves room to finish writing the handoff. SSD-43 was stopped by the **account limit**, not by maxTurns — it is not used as an argument [C Q1] |
 | Time | T-lite ≈ 10 min (the median of past testers is 9); T-full ≈ 20–40 min — a hypothesis | The §5.3 budgets are counted in calls, not minutes, except for the walls of expensive runs |
 | tools | Read, Edit, Write, Bash, Grep, Glob, Skill, ToolSearch, SendMessage, Monitor, TaskStop | Write/Edit — the copy, the report, carrying tests over. Monitor/TaskStop — background runs. The `src/**` ban is an agent rule, there is no mechanical ban (Q12) |
@@ -572,11 +573,11 @@ ready ─► coder (code + unit) ─► report            [coder's ticket: in-pr
 2. §3, the table.
    - The row `code and tests from an explained plan` is replaced with `code and its unit tests from an explained plan | coder | sonnet · medium`.
    - Rows are added:
-     - `verification of a behaviour ticket, T-lite (scenarios, claims re-check, ≤3 plants) | tester | sonnet · medium`;
-     - `verification, T-full (plant table, charter, spot audit) | tester | sonnet · high`.
+     - `verification of a behaviour ticket, T-lite (scenarios, claims re-check, ≤3 plants) | tester | model from Jev, else sonnet · medium`;
+     - `verification, T-full (plant table, charter, spot audit) | tester | opus · high` (rows as set by the 2026-12-08 decision, §8; the original rows read `sonnet · medium` and `sonnet · high`).
 3. §6, after "INDEPENDENT check": "For a ticket verified by a tester (level T-lite or T-full) the independent check is light: re-run 1–2 commands of the tester's report and compare exit codes and counts; check that every criterion has a test case with a result or a NOT CHECKED line; at T-full add one plant of your own, absent from the tester's table, in the tester's copy with `ACC_S` = the tester's S from the brief (another `ACC_S` is refused, exit 9). A plant of yours that stays green returns the CHECK ticket to the tester. T0 tickets are checked by your own run, as before."
 4. §2, lifecycle: "A behaviour ticket stays in-progress until the tester's verdict; then it goes to review. The check ticket is `review` (no `owns`) or `task` with `owns: tests/<zone>/**`; on RETURN it goes to blocked, back to in-progress for the re-check. The coder's ticket is accepted only after its check ticket is done — the board does not enforce this, you do."
-5. §5, item 14: "A tester's brief carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it." (applied in `team-lead/SKILL.md` item 14, shortened as there)
+5. §5, item 14: "A tester's brief carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it." (applied in `team-lead/SKILL.md` item 14, shortened as there). Pilot additions, 2026-12-08 (SING-70, rules in §10.4): the lead narrows the `lead_diff` output to the ticket's `owns` before `diff_sha` when tickets run in parallel in one tree; the brief tells the tester to mark every catalog item and to write REPORT before replying; a new item 15 gives the coder's brief its two rules.
 6. §6, after the feed labels: the lead confirms or changes each finding's S and writes the reason of a change in the Verdict; the scale itself is not copied there (§6.3; applied in `team-lead/SKILL.md` §6).
 
 **`brief-common.md`.** The file used to lie only in the scratchpad (`/private/tmp/claude-501/s/265743707918/scratchpad/brief-common.md`) and would vanish on cleanup. It first needed a stable place (Q11); the place is now `tools/acceptance/brief-common.md` in the engine repository. Then:
@@ -643,7 +644,22 @@ Measurability is provided by feed conventions (introduced at rollout). The marke
 - **The ticket source is the owner's decision (Q13).** In SSD only SSD-1, 10, 136, 163 are open [C Q6]. Options: the next sys-design-app epic or engine tickets. An agent with ports, Playwright and Rust from the brief, on the Python engine, checks only the portability of the "Environment" section; a separate engine ticket for "portability" is not added.
 - **Shadow mode (Q14).** Only on 2–3 T-full tickets, or without it. The lead does the former full acceptance blind, before reading the tester's report. This doubles the cost of these tickets, and the lead's choice of tickets is biased.
 - **Course of the pilot.** Rollout (§9.6) → pilot → a note in SING-36 → the owner's decision: accept, tune the levels or effort, reject.
+- **Outcome.** The pilot ran on epic SSD-169 (11 tickets and 2 follow-ups, 13 checks by the tester, 2 at T0); the table M1–M8 is in the SING-36 feed of 2026-12-08 12:34. The owner accepted it on 2026-12-08 (SING-36 Verdict): levels T0/T-lite/T-full stay as in §2.5, T-full runs on opus · high, T-lite takes the model from Jev at effort medium (§8). The brief rules the pilot produced are in §10.4.
 - **Stop condition:** two M3 cases in a row in an area the tester checked. Then the lead returns to the former acceptance until analysed.
+
+### 10.4 Brief rules from the pilot (SING-70)
+
+Each rule follows an observation of the pilot; the rule text is in `team-lead/SKILL.md` §5 and §6 and in `tester.md` (Step 1, Report). The observations are in the SING-51 feed (time of the entry) and in the SSD tickets.
+
+| # | Rule | Where it lives | Pilot observation |
+|---|---|---|---|
+| R1 | The coder's brief: no mutations or plants in the shared tree; the tester checks test strength in its private copy | `team-lead/SKILL.md` §5 item 15 | 2 of 4 coders (SSD-172, SSD-173) made mutations and plants in the shared tree to check their own tests; the brief did not forbid it (SING-51 feed 10:54) |
+| R2 | With parallel tickets in one tree the coder reports test counts separately, from a run over its own `owns` paths | `team-lead/SKILL.md` §5 item 15 | Coders working in parallel named the test counts of the shared tree, three times in the pilot (SING-36 feed 12:34); e.g. SSD-174 reported 85 tests in 2444 against 84 in 2035 of its own paths, SSD-176 2393 against 1991, and three re-checks were wasted on the gap |
+| R3 | The tester marks EVERY item of DEFECT_CATALOG applicable or not applicable, with a reason; an unmarked item is a gap | `tester.md` Step 1; `team-lead/SKILL.md` §5 item 14 | The T-lite tester of SSD-181 never marked the item "prototype keys"; the defect SSD-187 (id `constructor`) reached done and was found by the tester of SSD-185 on a neighbouring ticket; it is the one M3 case of the pilot (SING-51 feed 11:07). `tester.md` already said "mark each applicable or not", and it was skipped, so the rule is now stated as non-skippable |
+| R4 | The tester writes REPORT with Write BEFORE replying; the lead checks that the REPORT file exists before reading the verdict | `tester.md` Report; `team-lead/SKILL.md` §5 item 14 and §6 | SSD-191 (T-full) and SSD-192 (T-lite) replied without a report file; SSD-191 wrote it only after a reminder and left a background task running (SING-51 feed 11:31, 11:42) |
+| R5 | With parallel tickets in one tree the lead narrows the `lead_diff` output to the ticket's `owns` before `diff_sha` | `team-lead/SKILL.md` §5 item 14 | `lead_diff` does not filter by `owns`; with two parallel tickets in one tree each DIFF would carry the neighbour's files, so the lead cuts the `lead_diff` output to the ticket's `owns` (a grep over the output) and only then makes the sha (SING-51 feed 10:41) |
+
+R5 is a workaround for a tool limit, not a change of the tool: changing `tools/acceptance/acc-lib.sh` is outside the ticket.
 
 ---
 
@@ -662,9 +678,9 @@ Owner, 2026-12-07: all Q1–Q17 accepted as the lead recommended.
 | Q5 | The coder's ticket in-progress until the tester's verdict: 2 WIP slots per feature | (a) yes, WIP 4 as is; (b) yes + raise WIP; (c) review, the area is held by the rule | (a) | (a) |
 | Q6 | The witness test of a defect | (a) in the copy and in the report until the bug ticket; (b) straight into the tree with `test.fail` | (a) | (a) |
 | Q7 | Audit of the unit tests | (a) on every ticket; (b) once per stage (`process.md:77`) + targeted on T-full | (b) | (b) |
-| Q8 | effort | (a) medium everywhere; (b) medium T-lite, high T-full; (c) high everywhere | (b), high is tested in the pilot | (b), high is tested in the pilot |
+| Q8 | effort | (a) medium everywhere; (b) medium T-lite, high T-full; (c) high everywhere | (b), high is tested in the pilot | (b), high is tested in the pilot; confirmed after the pilot, 2026-12-08 (§8) |
 | Q9 | The code graph (`code_graph_enabled`, global) | (a) enable; (b) do not enable: e2e are not linked to `src`, depcruise and the map suffice | (b) until the pilot; revisit if M5 shows misses | (b) until the pilot; revisit if M5 shows misses |
-| Q10 | The model for T-full | (a) sonnet + reviewer opus in parallel; (b) opus | (a) | (a) |
+| Q10 | The model for T-full | (a) sonnet + reviewer opus in parallel; (b) opus | (a) | (a); changed after the pilot, 2026-12-08: (b) opus · high (§8) |
 | Q11 | A stable place for `acc-lib.sh` and `brief-common.md` | (a) the engine (`tools/acceptance/`, the common part) + a project config; (b) the project repository; (c) the scratchpad | (a) | (a); the place is `tools/acceptance/` in the root of the singularity repository |
 | Q12 | A mechanical ban on `src/**` | (a) an agent rule; (b) a hook on Edit/Write outside `owns` | (a); (b) — at the first violation | (a); (b) — at the first violation |
 | Q13 | The pilot's ticket source | the next sys-design-app epic / engine tickets / a mix | the next sys-design-app epic | the next sys-design-app epic |

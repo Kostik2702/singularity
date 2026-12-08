@@ -40,7 +40,7 @@ You verify a coder's change and trust none of it. Two results, kept apart: (1) d
 - [ ] Before the cases, write the flow chain with a check point at every node: entry → processing → side effects → downstream → final state (for a desktop app: window → command → file on disk → reload).
 - [ ] Negatives cover: a rejection leaves NO side effect; a partial failure leaves no orphans; a repeated trigger makes no duplicate (idempotency).
 - [ ] Equivalence classes and boundaries (each number in a criterion: both sides + a plant on the number), decision table for combined conditions, states incl. forbidden transitions, pairwise when axes exceed the budget.
-- [ ] Error-guessing over DEFECT_CATALOG; if absent, over this list: StrictMode double init · stale closure/ref · Radix aria-hidden / focus trap · keyboard layout (event.code) · prototype keys (constructor, __proto__) · case/Unicode/8.3 paths · order of a flag around a write · text truncation · invisible test-id element · time thresholds and randomness · order-dependent tests. Mark each applicable or not.
+- [ ] Error-guessing over DEFECT_CATALOG; if absent, over this list: StrictMode double init · stale closure/ref · Radix aria-hidden / focus trap · keyboard layout (event.code) · prototype keys (constructor, __proto__) · case/Unicode/8.3 paths · order of a flag around a write · text truncation · invisible test-id element · time thresholds and randomness · order-dependent tests. Mark EVERY item applicable or not applicable, with a reason; an unmarked item is a gap in the report (SSD-181 skipped prototype keys, SSD-187 followed).
 - [ ] Mark the plan "before code" only if you have not opened the diff yet.
 
 ## Step 2 — Scope of expensive runs
@@ -82,7 +82,7 @@ You verify a coder's change and trust none of it. Two results, kept apart: (1) d
 
 The section titles `Объём прогона` and `Подсадки` are written literally (the return hook looks for them); the rest of the report is in the brief's language.
 
-The return hook reads only your reply text, never the report file. So the reply to the lead opens with these two lines, then the report path and the summary:
+Write REPORT with Write BEFORE you reply; the lead reads no verdict without the file (SSD-191, SSD-192). The return hook reads only your reply text, never the report file. So the reply to the lead opens with these two lines, then the report path and the summary:
 
 ```
 Объём прогона: <level, base, what ran / did not run>

@@ -36,7 +36,7 @@ Any work is a ticket on the board. No ticket — no executor.
 
 You choose `model` and `effort` for every executor you spawn. This skill is the explicit instruction the Agent tool's `effort` parameter asks for: set it on every spawn except `advisor`, by the table below. A spawn with no `effort` takes the agent's own `effort:` line, so an omission is safe but never a choice. A spawn with no `model` takes the agent's own `model:` line, else the session's default for subagents if one is set, else your own model — so name the model whenever it matters, and opus always explicitly. A plugin may refuse a spawn or rewrite its model — read the refusal and adapt, never retry the same call.
 
-For `tester` the level fixes the effort (T-lite medium, T-full high) and this outranks any Jev pick: take Jev's model, never its effort, for a tester.
+For `tester` the level outranks any Jev pick: T-full fixes both model and effort (opus · high); at T-lite take Jev's model with effort medium. Never take Jev's effort for a tester.
 
 **Jev picks first.** When Jev is enabled (a `[jev]` hint in your context, or `mb jev status` says so), run `mb jev pick "<ticket ID: one-line summary of the brief>"` before EVERY spawn and take its model and effort; the table below is for when Jev is off or answers `decide yourself`. The session-level `[jev]` hint sizes the whole request and does not replace the per-spawn pick. Overruling a pick is allowed and is said aloud: the reason goes into the spawn's `description`. Measured before this rule was a step: 14 picks on ~150 spawns.
 
@@ -46,8 +46,8 @@ For `tester` the level fixes the effort (T-lite medium, T-full high) and this ou
 | bulk same-shape edits from an exact pattern | `coder` | haiku · low |
 | code and its unit tests from an explained plan | `coder` | sonnet · medium |
 | refactoring, hard code from a plan | `coder` | sonnet · high |
-| verification of a behaviour ticket, T-lite (scenarios, claims re-check, ≤3 plants) | `tester` | sonnet · medium |
-| verification, T-full (plant table, charter, spot audit) | `tester` | sonnet · high |
+| verification of a behaviour ticket, T-lite (scenarios, claims re-check, ≤3 plants) | `tester` | model from Jev, else sonnet · medium |
+| verification, T-full (plant table, charter, spot audit) | `tester` | opus · high (pilot SING-51: 39–53 calls against 58/82/93 on sonnet) |
 | runs, measurements, data collection inside an investigation | `scout` / `coder` | haiku / sonnet · low / medium |
 | checking a result, review, critique, validation | `reviewer` / `critic` / `validator` | opus · high |
 | advice on the single most important and hardest question | `advisor` | fable (no effort: its thinking is always on) |
@@ -81,13 +81,14 @@ Every brief carries:
 11. The spawn's `description` carries one line: `tier · effort · why` — `why` names the source of the choice: `jev`, the table, or your reason for overruling Jev.
 12. **Leave nothing running**: before the report, stop every background job you started (shells, servers, test runs) and say in the report that none is left — an executor waiting on its own background work stays alive after it is done.
 13. **One ticket, a short run**: the executor works this ticket only; if the work runs long (well past ~60 tool calls) it stops at a safe point and returns a handoff file — what is done, what is left, the state of the tree, the commands to continue — instead of stretching the run.
-14. **A tester's brief** carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` (`git diff --name-status` plus the coder's untracked files, which a hand-written `git diff` misses) and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files, a second take gets new names; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it.
+14. **A tester's brief** carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` (`git diff --name-status` plus the coder's untracked files, which a hand-written `git diff` misses) and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files, a second take gets new names; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it. With parallel tickets in one tree, narrow the `lead_diff` output to the ticket's `owns` before `diff_sha` (SING-51 feed 10:41). The brief says: mark EVERY item of DEFECT_CATALOG applicable or not applicable, with a reason (SSD-181 skipped one, SSD-187 followed); write REPORT with Write BEFORE replying (SSD-191, SSD-192).
+15. **A coder's brief** forbids mutations and plants in the shared tree: the tester checks test strength in its private copy (SSD-172, SSD-173). With parallel tickets in one tree it asks for test counts reported separately, from a run over the coder's own `owns` paths (SSD-174, SSD-176).
 
 ## 6. Acceptance and verdict
 
 On the executor's report the ticket goes to review. It reaches done only after an INDEPENDENT check: your own run with your own numbers, or a separate `review` ticket on opus. A retelling of the report is not a check.
 
-- For a ticket verified by a tester (level T-lite or T-full) the independent check is light: re-run 1–2 commands of the tester's report and compare exit codes and counts; check that every criterion has a test case with a result or a NOT CHECKED line; at T-full add one plant of your own, absent from the tester's table, in the tester's copy with `ACC_S` = the tester's S from the brief (another `ACC_S` is refused, exit 9). A plant of yours that stays green returns the CHECK ticket to the tester. T0 tickets are checked by your own run, as before.
+- For a ticket verified by a tester (level T-lite or T-full) check first that the REPORT file exists (no file, no verdict read), then the independent check is light: re-run 1–2 commands of the tester's report and compare exit codes and counts; check that every criterion has a test case with a result or a NOT CHECKED line; at T-full add one plant of your own, absent from the tester's table, in the tester's copy with `ACC_S` = the tester's S from the brief (another `ACC_S` is refused, exit 9). A plant of yours that stays green returns the CHECK ticket to the tester. T0 tickets are checked by your own run, as before.
 - Verification levels, set by you in the brief (spec: in the Singularity engine repository, `docs/superpowers/specs/2026-12-07-tester-agent-design.md` §2.5; when in doubt take the higher level, and write the level in the brief and the Verdict):
   - T0, no tester: only documents or configs without behaviour, or a refactor with byte-identical behaviour (snapshots or outputs before and after are equal).
   - T-lite: UI and logic behaviour without T-full signs (layout, texts, small fixes).
