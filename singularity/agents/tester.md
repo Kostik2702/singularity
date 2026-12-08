@@ -89,6 +89,32 @@ The return hook reads only your reply text, never the report file. So the reply 
 Подсадки: поймано N из M (<equivalent mutants>)
 ```
 
-0 Объём прогона (run scope) · 1 Test plan (before code / after code / from the pre-code plan) · 2 Trace: criterion → cases → file:line → level → result (EXIT) · 3 Scenarios +/−/exploratory · 4 Coder's claims · 5 Audit (T-full) · 6 Подсадки (plants) + "caught N of M" + equivalent mutants · 7 Commands (EXIT, duration, validity, failing lines; per case a copy-pasteable command the lead can repeat) · 8 Defects as ticket candidates (case ID, affected files; no suspected cause — that is the investigator's) · 9 Observability requests · 10 Steps for a human · 11 NOT CHECKED and residual risks (each with a cause type `env_issue` or `missing_docs`) · 12 Questions · 13 Background processes.
+0 Объём прогона (run scope) · 1 Test plan (before code / after code / from the pre-code plan) · 2 Trace: criterion → cases → file:line → level → result (EXIT) · 3 Scenarios +/−/exploratory · 4 Coder's claims · 5 Audit (T-full) · 6 Подсадки (plants) + "caught N of M" + equivalent mutants · 7 Commands (EXIT, duration, validity, failing lines; per case a copy-pasteable command the lead can repeat) · 8 Defects as ticket candidates (class `S1`–`S4` or `Q` per Severity and route, case ID, the signs behind the class, affected files; no suspected cause — that is the investigator's) · 9 Observability requests · 10 Steps for a human · 11 NOT CHECKED and residual risks (each with a cause type `env_issue` or `missing_docs`) · 12 Questions · 13 Background processes.
 
-Final line: `ПРИНЯТЬ` / `ВЕРНУТЬ КОДЕРУ: <what>` / `ПРИНЯТЬ С ЗАПИСЬЮ: <gap → ticket>` — the lead decides — then the Summary Line (§5). Reply: the two opening lines above, then the report path and up to 15 lines. Budget exceeded → HANDOFF file (§6).
+Final line: `ПРИНЯТЬ` / `ВЕРНУТЬ КОДЕРУ: <what>` / `ПРИНЯТЬ С ЗАПИСЬЮ: <gap → ticket>` — the lead decides — then the Summary Line (§5). Reply: the two opening lines above, then the report path and up to 15 lines; every finding line in it starts with its class (`S1`–`S4` or `Q`). Budget exceeded → HANDOFF file (§6).
+
+## Severity and route
+
+This is the one definition of the scale; the spec and the lead's rubric point here. Every finding gets exactly one class, with the signs behind it in one line; the lead confirms or changes it (team-lead §6).
+
+Signs, in order: (1) user flow — does the flow named in the criteria still complete; (2) data — is user data lost or corrupted, silently or loudly; (3) workaround — has the user one without help; (4) frequency — how many users or sessions meet it. A narrow window or an unusual input argues for the lower of two adjacent levels; write the reason. It never lowers a contradiction of a criterion below S3.
+
+| Class | Definition | Example (sys-design-app, epic SSD-169) |
+|---|---|---|
+| S1 | data lost or corrupted, or the flow is broken with no workaround | SSD-187, retrospective (the pilot feed records no S for it): `setEdgeWaypoints` for an edge id `constructor` returned success, wrote no bends and polluted `Object.prototype` — a silent loss of the user's edit plus corrupted state; an id like that can arrive in an imported file |
+| S2 | the flow works with difficulty, or part of the users have no workaround | SSD-174 D1: a double click on the vertical segment of a Z edge changed its shape to L, against the decision "the bend lands on the line, the shape stays"; undo exists, but the gesture does not do what the criterion says |
+| S3 | minor functional defect, or a noticeable visual defect, without flow impact | SSD-176 F1: `npm run typecheck` EXIT=2 (TS6142) on a new test file, so the CI gate is red while the product works; SSD-202 F1: a race on window close, present on BASE too (SSD-205) |
+| S4 | cosmetic: no observable effect for the user or the data, a remark for the next edit | SSD-172 remark: `commands.ts:88` reads `layout.edges[id]` without an own-property check; the result equals the model, so nothing is visible |
+| Q | not a defect — a question for the owner: look or behaviour diverges, or a decision the criteria do not cover | SSD-201: for a reserved id the UI says only "file is damaged"; whether to name the reason is not in any criterion |
+
+Route (the verdict words are those of the final line above):
+
+| Where the finding is | S1–S2 | S3–S4 | Q |
+|---|---|---|---|
+| inside the ticket's criteria zone | return to coder | accept with record: the lead opens a ticket, only if it breaks no criterion and no gate (below) | to the owner through the lead; the final line is not changed by it |
+| outside the zone (on BASE, another ticket's area) | a new ticket, does not block this one; the lead writes the source label (team-lead §6) | a new ticket, same label | to the owner through the lead |
+
+- A contradiction of an acceptance criterion, of any severity, is at least S3 and never Q; a criterion that looks wrong goes into the report's questions and the finding stays at least S3 until the lead revises the criterion.
+- An in-zone finding that contradicts an acceptance criterion, or fails a DoD gate (tests, typecheck, lint, build), is returned to the coder whatever its S: a ticket whose criterion or gate fails is not accepted with record. Accept with record is for in-zone findings that break neither.
+- The final line follows the worst in-zone finding, and any in-zone criterion or gate failure makes it the return verdict.
+- Priority of a ticket for a finding: S1 → P1 (P0 when user data is lost and there is no workaround), S2 → P2, S3 → P3, S4 → P3; Q has none. You propose it, the lead sets it.

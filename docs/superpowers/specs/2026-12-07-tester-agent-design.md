@@ -412,7 +412,7 @@ Besides the environment, the brief contains: the criteria and the specification 
 5. Audit — T-full and the stage audit only.
 6. Plants (`Подсадки`): `| id | File:line | Action | Target | Applied | Result | EXIT |`, "caught N of M", equivalent mutants. The "Applied" column holds the library's applied-check result (`plant_swap` returned 0).
 7. Commands: EXIT, duration, validity (§7.2), failure lines for "red before the fix".
-8. Candidate defects: steps, expectation and fact, level, severity, the path to the witness test in the copy.
+8. Candidate defects: steps, expectation and fact, level, class (`S1`–`S4` or `Q`, §6.3), the signs behind it, the path to the witness test in the copy.
 9. Observability requests to the coder (through the lead).
 10. Steps for a human (checklists).
 11. `НЕ ПРОВЕРЕНО` and residual risks.
@@ -428,7 +428,18 @@ Besides the environment, the brief contains: the criteria and the specification 
 Подсадки: поймано N из M (<equivalent mutants>)
 ```
 
-then the report path and a summary of up to 15 lines (as in `singularity/agents/tester.md`, Report).
+then the report path and a summary of up to 15 lines (as in `singularity/agents/tester.md`, Report). Every finding line of the summary starts with its class.
+
+### 6.3 Severity and route: the reasons
+
+The scale, its signs, the route and the S→P table are defined once, in `singularity/agents/tester.md` (Severity and route, §12); this section gives the reasons and does not copy them.
+
+- **Why a fixed scale.** In the pilot (SING-51) the lead already used S levels ad hoc and chose the route by hand: SSD-174 D1 = S2 → a return; SSD-202 F1 = S3 → a new ticket SSD-205 (outside the zone, present on BASE); SSD-176 F1 = S3 → a return; S4 remarks → the Verdict. Now two things fix the route: the class and whether the finding is inside the ticket's criteria zone.
+- **Criterion or gate failure returns (lead decision 2026-12-08, SING-68).** An in-zone finding that contradicts an acceptance criterion, or fails a DoD gate (tests, typecheck, lint, build), always goes back to the coder, whatever its S; a ticket whose criterion fails cannot be accepted with record. Accept with record applies only to in-zone S3–S4 findings that break no criterion and no gate. This is why SSD-176 F1 (S3, `npm run typecheck` EXIT=2) was returned.
+- **Why Q is a separate class.** A divergence of look or a decision outside the criteria (SSD-201, SSD-200) is not a defect and not the coder's to fix; mixing it into S levels sends the coder to guess a business decision, which §2 of the preamble forbids. A contradiction of a written criterion is a defect, so it can never be Q.
+- **Why the lead confirms S.** The tester sees the code; the lead holds the owner's decisions and the priorities. S1 on a rare input (an edge id `constructor`) and S3 on a narrow race (SSD-205) are exactly the calls where frequency matters, so the reason of a change is written in the Verdict (`team-lead/SKILL.md` §6) and stays auditable.
+- **Priority.** The S→P mapping is a table in `tester.md`, so a ticket's priority follows from the confirmed S and not from the mood of the session; `Q` has no priority, it goes to the owner.
+- **Label.** A new ticket for an outside-zone finding carries `ИСТОЧНИК: <ID>`, the ticket in which the tester found it (SSD-198, SSD-200 did so in the pilot). It counts as M3 (§10.2) only when the finding is in that ticket's own area.
 
 ---
 
@@ -566,6 +577,7 @@ ready ─► coder (code + unit) ─► report            [coder's ticket: in-pr
 3. §6, after "INDEPENDENT check": "For a ticket verified by a tester (level T-lite or T-full) the independent check is light: re-run 1–2 commands of the tester's report and compare exit codes and counts; check that every criterion has a test case with a result or a NOT CHECKED line; at T-full add one plant of your own, absent from the tester's table, in the tester's copy with `ACC_S` = the tester's S from the brief (another `ACC_S` is refused, exit 9). A plant of yours that stays green returns the CHECK ticket to the tester. T0 tickets are checked by your own run, as before."
 4. §2, lifecycle: "A behaviour ticket stays in-progress until the tester's verdict; then it goes to review. The check ticket is `review` (no `owns`) or `task` with `owns: tests/<zone>/**`; on RETURN it goes to blocked, back to in-progress for the re-check. The coder's ticket is accepted only after its check ticket is done — the board does not enforce this, you do."
 5. §5, item 14: "A tester's brief carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it." (applied in `team-lead/SKILL.md` item 14, shortened as there)
+6. §6, after the feed labels: the lead confirms or changes each finding's S and writes the reason of a change in the Verdict; the scale itself is not copied there (§6.3; applied in `team-lead/SKILL.md` §6).
 
 **`brief-common.md`.** The file used to lie only in the scratchpad (`/private/tmp/claude-501/s/265743707918/scratchpad/brief-common.md`) and would vanish on cleanup. It first needed a stable place (Q11); the place is now `tools/acceptance/brief-common.md` in the engine repository. Then:
 
@@ -619,7 +631,7 @@ Measurability is provided by feed conventions (introduced at rollout). The marke
 | M1 | The lead's plant on T-full stayed green after the tester's `ПРИНЯТЬ` | Verdict | 0 out of the number of pilot T-full tickets; each case is analysed |
 | M2 | Returns after the tester's `ПРИНЯТЬ`, by reason | `ВОЗВРАТ:` | only a qualitative comparison with 17.6% (see §10.3) |
 | M3 | A defect in the ticket's area found after done | `ИСТОЧНИК:`; observation window — until the end of the next wave | 0; each case — a rule into the map or the catalogue |
-| M4 | Product defects and weak tests found by the tester and confirmed by the lead | report section 8 + Verdict | > 0 on T-full |
+| M4 | Product defects and weak tests found by the tester and confirmed by the lead, counted by S1–S4 and Q (the S the lead confirmed, §6.3) | report section 8 + Verdict | > 0 on T-full |
 | M5 | Regressions after done that were not in the "Impact map" | `ИСТОЧНИК:` + comparison with the map | each one — an addition to the map |
 | M6 | The tester's cost by level | the subagent's transcript: calls, output tokens, minutes | T-lite ≤ 40 calls; T-full ≤ 60 |
 | M7 | The lead's requests for acceptance | `ПРИЁМКА:` | hypothesis: noticeably fewer than before; baseline — the first pilot tickets (the lead the old way) |
@@ -665,4 +677,4 @@ Owner, 2026-12-07: all Q1–Q17 accepted as the lead recommended.
 
 ## 12. Appendix: where the `tester.md` text lives
 
-The single source of the agent text is `singularity/agents/tester.md` in the engine repository. The draft that this section used to hold is removed: it fell behind the file and two copies disagree sooner or later. Read and change the rules there; this spec states the reasons, not the text.
+The single source of the agent text is `singularity/agents/tester.md` in the engine repository. The draft that this section used to hold is removed: it fell behind the file and two copies disagree sooner or later. Read and change the rules there; this spec states the reasons, not the text. The severity scale (S1–S4, Q), its route and the S→P table are likewise only in `tester.md`.
