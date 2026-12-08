@@ -33,6 +33,7 @@ source: "COMPLETE_IMPLEMENTATION_WORKFLOW (12 phases -> 8 for solo work)"
 - [ ] A phase is not "passed" until its checkboxes are `[x]`+evidence or `[➖]`+reason.
 - [ ] **Fuel report:** when closing a phase, print one line — `⛽ <phase>: N tokens`. The source is `mb usage --session <id> --brief --from <index of the phase's first turn>`: the command prints one line itself and nothing else. `--session` is MANDATORY: by default it takes the freshest session on the machine, and somebody else's work running in parallel will substitute the figures (check: the id at the start of the line must match the current session). The index comes from the previous phase's `--brief`, so no arithmetic and no intermediate files are needed. Never print `--json` into the context: it weighs ~8k tokens, which makes measuring the spend the largest item of spend.
 - [ ] Skipping a phase is legal (a small edit does not need plc), but it is marked `[➖]` with a reason in the learnings.
+- [ ] **The tester (a ticket that changes behaviour):** the level T0 / T-lite / T-full and the check ticket are set in phase 2; the tester checks AFTER the coder (3) in its private copy, its verdict feeds review (4) and verify (5), and the ticket is not committed (6) before its check ticket is done. T0 skips the tester with a `[➖]`. Rules live in `team-lead` §5–§6 and `tester.md` (Severity and route); the phases only point at them.
 
 ## Differences from the 12-phase team flow
 
