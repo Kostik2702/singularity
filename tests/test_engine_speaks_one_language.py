@@ -111,7 +111,17 @@ ALLOWED: dict[str, str] = {
         "a translated spelling would silently stop matching. Marker, not prose",
     "singularity/skills/team-lead/SKILL.md":
         "the same advisor justification marker, quoted where the lead is told "
-        "to write it. Marker, not prose",
+        "to write it, and the feed labels the lead writes (return, source, "
+        "acceptance), parsed literally. Markers, not prose",
+    "singularity/agents/tester.md":
+        "the report markers the return hook parses literally (the run-scope and "
+        "plants section titles) and the verdict lines the lead reads (accept / "
+        "return to the coder / accept with a record). Markers, not prose",
+    "docs/superpowers/specs/2026-12-07-tester-agent-design.md":
+        "the tester spec quotes the markers the lead and the tester write and the "
+        "hooks parse literally (feed labels, run-scope and plants section titles, "
+        "verdict lines, NOT CHECKED) and names the vault notes that hold its facts. "
+        "Markers, not prose",
     "singularity/machine/hooks_state.py":
         "the advisor justification marker inside the SessionStart delegation "
         "fragment: the lead must write it exactly. Marker, not prose",
@@ -290,8 +300,14 @@ BUDGET: dict[str, int] = {
     "singularity/machine/rules_delivery.py": 17,
     # The justification marker, twice: the description and the refusal rule.
     "singularity/agents/advisor.md": 12,
-    # The justification marker, once: section 8.
-    "singularity/skills/team-lead/SKILL.md": 6,
+    # 6 -> 60: the feed labels (return / source / acceptance) the lead writes,
+    # parsed literally - markers, not prose. Plus the advisor justification
+    # marker, once: section 8.
+    "singularity/skills/team-lead/SKILL.md": 60,
+    # The tester's report markers and verdict lines, parsed literally.
+    "singularity/agents/tester.md": 104,
+    # The tester spec: markers and vault note names only (SING-58).
+    "docs/superpowers/specs/2026-12-07-tester-agent-design.md": 525,
     # The justification marker, once: the delegation fragment.
     "singularity/machine/hooks_state.py": 6,
     "tests/fixtures/grok/README.md": 2,

@@ -41,7 +41,7 @@ A finding from disproval beats one from passive reading.
 - [ ] Edge cases: null/undefined, empty, single item, max size, negative.
 - [ ] Error handling complete: every throw/raise has a handler; errors logged with context, never swallowed.
 - [ ] Backward compatibility: existing behavior unchanged unless specified; new behavior gated per repo conventions. Gate placement: check at CALL SITE is safe; a gate INSIDE a shared function affects all callers = **BLOCKER**.
-- [ ] **Test coverage**: every new/modified function and branch has a test; both success and failure paths; meaningful assertions (not `toBeDefined()`); variant coverage — if a bug was isolated to one variant (type/status/mode), tests must cover ALL variants of that dimension. Source changed but test file untouched → likely missing tests.
+- [ ] **Test coverage**: every new/modified function and branch has a test; both success and failure paths; meaningful assertions (not `toBeDefined()`); variant coverage — if a bug was isolated to one variant (type/status/mode), tests must cover ALL variants of that dimension. Source changed but test file untouched → likely missing tests. Reading-level coverage only: when a tester verifies the ticket, do not assess mutation adequacy and do not wait for the tester's report — the lead consolidates both.
 - [ ] **Fix-layer check** (for bug fixes adding guards/locks/validations): (a) which layer does the fix live at? (b) does an equivalent mechanism exist at another layer of the same call stack (grep for analogous mechanisms across paths reaching this code)? (c) was extending it considered? (b)/(c) unanswered → **HIGH finding, block**.
 
 ### Pass 2 — Patterns & design

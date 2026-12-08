@@ -52,7 +52,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 - [ ] Match style, naming, error handling, and patterns of the surrounding code.
 - [ ] Comments only where the WHY is non-obvious. No what-it-does narration, no `// removed X` markers.
 - [ ] No new abstractions beyond what the spec requires.
-- [ ] Update/add tests for the changed paths (happy path + edge cases), unless the spec explicitly excludes tests.
+- [ ] Update/add **unit** tests next to the changed code (happy path, edge cases, at least one negative), unless the spec explicitly excludes tests; tests above the unit level belong to the tester when the project has one.
 - [ ] Emit REAL tool calls — never narrate tool-call markup or heredocs as message text. Catch yourself writing `<invoke>` blocks or `cat > file << EOF` as prose → STOP and invoke Read/Write/Edit for real.
 
 ## Verification (§7 — gates, before reporting done)

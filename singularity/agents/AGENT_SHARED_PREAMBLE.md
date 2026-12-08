@@ -1,7 +1,7 @@
 # AGENT_SHARED_PREAMBLE — shared rules for Singularity subagents
 
 The canonical rule document for every agent (critic, validator, investigator,
-reviewer, historian, coder, web-implementer, web-viewer).
+reviewer, historian, coder, tester, web-implementer, web-viewer).
 
 **The source is the engine, not the vault.** This file lives at
 `singularity/agents/AGENT_SHARED_PREAMBLE.md` and the installer deploys it next
@@ -19,7 +19,8 @@ content into agent files — reference the sections.
 your transcript: the preamble was read; for investigator, reviewer, critic,
 validator and historian — the memory was searched (§1) and confidence was
 calibrated (§5); for coder and web-implementer — the diff was checked after the
-last edit (§7). A missing step sends the report back to you once, with the list.
+last edit (§7); for tester — the report reply carries the run-scope and plants
+section lines named in tester.md. A missing step sends the report back to you once, with the list.
 Doing the step the first time is cheaper than doing the report twice.
 
 ## §1. Loading context
@@ -91,6 +92,7 @@ Doing the step the first time is cheaper than doing the report twice.
 | investigator | code-quality review → reviewer; risks of a decision → critic |
 | reviewer | fixing what was found → coder; prior art → historian |
 | historian | new conclusions outside memory/history → investigator |
-| coder | research from scratch → investigator; final risk assessment → critic |
+| coder | research from scratch → investigator; final risk assessment → critic; tests above the unit level → tester |
+| tester | product-code fixes → coder; root cause → investigator; security reading → reviewer |
 
 - [ ] The task is outside your profile — say so in one line in the report and do what is in profile; never act out someone else's role.

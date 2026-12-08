@@ -28,6 +28,7 @@ Any work is a ticket on the board. No ticket — no executor.
   - in-progress → review: on the executor's report.
   - review → done: only after your independent check, section 6.
   - Every other move — back to in-progress after a failed check, to blocked, a forced close — is `mb board move ID STATUS`.
+- A behaviour ticket stays in-progress until the tester's verdict; then it goes to review. The check ticket is `review` (no `owns`) or `task` with `owns: tests/<zone>/**`; on RETURN it goes to blocked, back to in-progress for the re-check. The coder's ticket is accepted only after its check ticket is done — the board does not enforce this, you do.
 - `mb board next` shows the ready tickets whose blockers are closed; `mb board show ID` reads one; `mb board check` verifies the invariants of the whole board.
 - Findings of executors (bugs, debts, risks) become NEW tickets that you write, never a silent widening of the current one.
 
@@ -35,14 +36,18 @@ Any work is a ticket on the board. No ticket — no executor.
 
 You choose `model` and `effort` for every executor you spawn. This skill is the explicit instruction the Agent tool's `effort` parameter asks for: set it on every spawn except `advisor`, by the table below. A spawn with no `effort` takes the agent's own `effort:` line, so an omission is safe but never a choice. A spawn with no `model` takes the agent's own `model:` line, else the session's default for subagents if one is set, else your own model — so name the model whenever it matters, and opus always explicitly. A plugin may refuse a spawn or rewrite its model — read the refusal and adapt, never retry the same call.
 
+For `tester` the level fixes the effort (T-lite medium, T-full high) and this outranks any Jev pick: take Jev's model, never its effort, for a tester.
+
 **Jev picks first.** When Jev is enabled (a `[jev]` hint in your context, or `mb jev status` says so), run `mb jev pick "<ticket ID: one-line summary of the brief>"` before EVERY spawn and take its model and effort; the table below is for when Jev is off or answers `decide yourself`. The session-level `[jev]` hint sizes the whole request and does not replace the per-spawn pick. Overruling a pick is allowed and is said aloud: the reason goes into the spawn's `description`. Measured before this rule was a step: 14 picks on ~150 spawns.
 
 | Work | Agent | Model · effort |
 |---|---|---|
 | search, reading with a summary, log triage, inventories | `scout` | haiku · low |
 | bulk same-shape edits from an exact pattern | `coder` | haiku · low |
-| code and tests from an explained plan | `coder` | sonnet · medium |
+| code and its unit tests from an explained plan | `coder` | sonnet · medium |
 | refactoring, hard code from a plan | `coder` | sonnet · high |
+| verification of a behaviour ticket, T-lite (scenarios, claims re-check, ≤3 plants) | `tester` | sonnet · medium |
+| verification, T-full (plant table, charter, spot audit) | `tester` | sonnet · high |
 | runs, measurements, data collection inside an investigation | `scout` / `coder` | haiku / sonnet · low / medium |
 | checking a result, review, critique, validation | `reviewer` / `critic` / `validator` | opus · high |
 | advice on the single most important and hardest question | `advisor` | fable (no effort: its thinking is always on) |
@@ -76,10 +81,19 @@ Every brief carries:
 11. The spawn's `description` carries one line: `tier · effort · why` — `why` names the source of the choice: `jev`, the table, or your reason for overruling Jev.
 12. **Leave nothing running**: before the report, stop every background job you started (shells, servers, test runs) and say in the report that none is left — an executor waiting on its own background work stays alive after it is done.
 13. **One ticket, a short run**: the executor works this ticket only; if the work runs long (well past ~60 tool calls) it stops at a safe point and returns a handoff file — what is done, what is left, the state of the tree, the commands to continue — instead of stretching the run.
+14. **A tester's brief** carries the Environment section (the field list is in `tester.md`, Role), the DIFF file you write by `lead_diff <ACC_REPO> <BASE_SHA> <out>` (`git diff --name-status` plus the coder's untracked files, which a hand-written `git diff` misses) and the sha file you make from it by `diff_sha <ACC_REPO> <DIFF> <out>` (`tools/acceptance/acc-lib.sh`; both `<out>` are new files, a second take gets new names; the tester checks the copy against the sha file with `src_matches_brief`), and the level T-lite/T-full with the signs that set it.
 
 ## 6. Acceptance and verdict
 
 On the executor's report the ticket goes to review. It reaches done only after an INDEPENDENT check: your own run with your own numbers, or a separate `review` ticket on opus. A retelling of the report is not a check.
+
+- For a ticket verified by a tester (level T-lite or T-full) the independent check is light: re-run 1–2 commands of the tester's report and compare exit codes and counts; check that every criterion has a test case with a result or a NOT CHECKED line; at T-full add one plant of your own, absent from the tester's table, in the tester's copy with `ACC_S` = the tester's S from the brief (another `ACC_S` is refused, exit 9). A plant of yours that stays green returns the CHECK ticket to the tester. T0 tickets are checked by your own run, as before.
+- Verification levels, set by you in the brief (spec: in the Singularity engine repository, `docs/superpowers/specs/2026-12-07-tester-agent-design.md` §2.5; when in doubt take the higher level, and write the level in the brief and the Verdict):
+  - T0, no tester: only documents or configs without behaviour, or a refactor with byte-identical behaviour (snapshots or outputs before and after are equal).
+  - T-lite: UI and logic behaviour without T-full signs (layout, texts, small fixes).
+  - T-full: data and data loss, fs, permissions and capabilities, Rust, security, concurrency and races, window closing, P0/P1 with state. T-full signs outrank T-lite signs.
+  - A pre-code plan (a plan from the criteria before the code) on T-full: show the coder only the observable criteria, not the whole plan.
+- Feed labels are your duty; they are parsed, so write them literally: `ВОЗВРАТ: причина=<tester|lead-check|review|ci|owner>` at every return of a ticket; `ИСТОЧНИК: <ID>` in a bug ticket for a defect missed in ticket ID; `ПРИЁМКА: начало` and `ПРИЁМКА: конец, вызовов=<n>` around your own check.
 
 - The check passes: `mb board accept ID --verdict "<what you ran, the numbers>"` — one call writes the Verdict and takes the ticket through review to done. It runs AFTER your check, never in the same shell call as the check.
 - It fails: the ticket goes back to in-progress. The remark goes to the same executor (`SendMessage` to its `agentId`) only while its run is short — the notification's `<usage>` shows under ~60 tool uses — and only for THIS ticket. A longer run gets a FRESH executor with the ticket, the report or handoff file and the remark: every request of a long run re-reads its whole history (measured: the 36 % of coder runs longer than 100 requests took 82 % of all coder context), so "it already holds the context" is the expensive part, not the saving.
@@ -98,7 +112,7 @@ On the executor's report the ticket goes to review. It reaches done only after a
 
 - Simple — one executor. A comparison or several independent parts — 2–4 executors, each with its own zone (`owns`). More than the project's WIP limit the board will refuse.
 - One zone of files — one executor at a time.
-- A run that swaps files in the repository (plants, mutation) is done only by you, when nobody works in the repository. Executors run the tests without plants.
+- A run that swaps files in the repository (plants, mutation) is done only by you, when nobody works in the repository. In the shared tree nobody else ever plants. The tester plants only in its private copy outside the repository (not a git repository, guard-checked, built from the DIFF whose sha file the brief carries as DIFF_SHA); at T-full your own single plant goes through `plant_swap`/`plant_run` from `tools/acceptance/acc-lib.sh` in that copy with `ACC_S` = the tester's S (run from a bash script, never by hand-editing). Executors run the tests without plants.
 - Spawn executors with `run_in_background`: you do not sit idle waiting, and a watchdog can wake you when an executor goes silent or a call runs too long.
 - A workflow only when the parts outgrow what you can hold, and under 5 agents without a stated reason.
 

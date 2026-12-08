@@ -23,6 +23,7 @@ CONTRACTS: dict[str, tuple[str, ...]] = {
     "coder": ("preamble", "diff_after_edit"),
     "web-implementer": ("preamble", "diff_after_edit"),
     "web-viewer": ("preamble",),
+    "tester": ("preamble", "report_sections"),
     "scout": ("preamble",),
 }
 
@@ -44,6 +45,12 @@ _SUMMARY_LINE = re.compile(
     "(?:because\\b|\u043f\u043e\u0442\u043e\u043c\u0443\\s+\u0447\u0442\u043e"
     "|\u0442\u0430\u043a\\s+\u043a\u0430\u043a|\u0442\\.\u043a\\.)",
     re.IGNORECASE)
+# The tester's report titles ("Run scope", "Plants"), each at the start of a line
+# after heading/list/table marks and the section number.
+_REPORT_SECTIONS = tuple(re.compile(
+    "(?mi)^[\\s#*|\\d.:)-]*" + title) for title in (
+    "\u041e\u0431\u044a[\u0435\u0451]\u043c\\s+\u043f\u0440\u043e\u0433\u043e\u043d\u0430",
+    "\u041f\u043e\u0434\u0441\u0430\u0434\u043a\u0438"))
 _GIT_VIEW = re.compile(
     r"\bgit\b(?:\s+-[Cc]\s+\S+|\s+--[\w-]+(?:=\S+)?)*\s+(?:diff|status)\b")
 
@@ -114,6 +121,10 @@ def _confidence(run: Run) -> bool:
     return skill and _SUMMARY_LINE.search(run.report) is not None
 
 
+def _report_sections(run: Run) -> bool:
+    return all(rx.search(run.report) for rx in _REPORT_SECTIONS)
+
+
 def _inside_cwd(run: Run, tool_input: dict) -> bool:
     """A write outside the repo (a scratch file) is never in `git diff`."""
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
@@ -137,6 +148,7 @@ CHECKS: dict[str, Callable[[Run], bool]] = {
     "memory_search": _memory_search,
     "confidence": _confidence,
     "diff_after_edit": _diff_after_edit,
+    "report_sections": _report_sections,
 }
 
 HOW: dict[str, str] = {
@@ -149,6 +161,11 @@ HOW: dict[str, str] = {
                   "report's language) in the report.",
     "diff_after_edit": "You edited files: run `git diff --stat` now, check that exactly the "
                        "planned files changed, and attach its output to the report.",
+    "report_sections": "Your REPLY text (not the report file: the hook never reads it) must "
+                       "open with two lines starting `\u041e\u0431\u044a\u0451\u043c "
+                       "\u043f\u0440\u043e\u0433\u043e\u043d\u0430:` (run scope) and "
+                       "`\u041f\u043e\u0434\u0441\u0430\u0434\u043a\u0438:` (plants), "
+                       "see tester.md, Report. Add the lines to the reply you send now.",
 }
 
 

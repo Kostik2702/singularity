@@ -45,6 +45,7 @@ AGENTS = [
     "historian",
     "reviewer",
     "coder",
+    "tester",
     "web-implementer",
     "web-viewer",
     "scout",

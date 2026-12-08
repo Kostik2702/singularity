@@ -266,3 +266,51 @@ def test_preamble_read_through_the_shell_counts(tmp_path):
     assert ac.missing("scout", shell) == []
     other = _write(tmp_path, [_use("Bash", command="cat ~/.claude/agents/coder.md")], name="o.jsonl")
     assert ac.missing("scout", other) == ["preamble"]
+
+
+_SCOPE = "\u041e\u0431\u044a\u0451\u043c \u043f\u0440\u043e\u0433\u043e\u043d\u0430"
+_PLANTS = "\u041f\u043e\u0434\u0441\u0430\u0434\u043a\u0438"
+
+
+def _tester(report):
+    return [_use("Read", file_path=PREAMBLE), _use("SubagentHandback", message=report)]
+
+
+@pytest.mark.parametrize("report, ok", [
+    (f"## 0. {_SCOPE}\nT-lite\n## 6. {_PLANTS}\ncaught 2 of 3", True),
+    (f"0 {_SCOPE}\n...\n| 6 | {_PLANTS} |", True),
+    (f"**0. {_SCOPE.replace(chr(0x451), chr(0x435))}**\n6. {_PLANTS.lower().capitalize()}", True),
+    (f"## 0. {_SCOPE}\nT-lite, no other sections", False),
+    (f"## 6. {_PLANTS}\ncaught 2 of 3", False),
+    (f"I skipped the {_SCOPE} and the {_PLANTS}", False),
+    ("a report in English: run scope, plants", False),
+    ("", False),
+])
+def test_tester_report_sections(tmp_path, report, ok):
+    got = ac.missing("tester", _write(tmp_path, _tester(report)))
+    assert got == ([] if ok else ["report_sections"])
+
+
+def test_tester_without_preamble_lists_both_in_contract_order(tmp_path):
+    events = [_use("SubagentHandback", message="nothing")]
+    assert ac.missing("tester", _write(tmp_path, events)) == ["preamble", "report_sections"]
+
+
+def test_tester_reply_with_only_a_path_is_rejected(tmp_path):
+    events = _tester("Report: /tmp/s/reports/SING-1.md\nAccepted, 3 of 3 plants caught.")
+    assert ac.missing("tester", _write(tmp_path, events)) == ["report_sections"]
+
+
+def test_tester_reply_with_the_two_opening_lines_passes(tmp_path):
+    reply = (f"{_SCOPE}: T-lite, base abc123, ran unit+e2e, no cargo test\n"
+             "\u041f\u043e\u0434\u0441\u0430\u0434\u043a\u0438: "
+             "\u043f\u043e\u0439\u043c\u0430\u043d\u043e 3 \u0438\u0437 3 (0)\n"
+             "Report: /tmp/s/reports/SING-1.md")
+    assert ac.missing("tester", _write(tmp_path, _tester(reply))) == []
+
+
+def test_tester_report_sections_hint_points_at_the_reply_not_the_file():
+    how = ac.HOW["report_sections"]
+    assert "REPLY" in how and "not the report file" in how
+    assert _SCOPE + ":" in how and _PLANTS + ":" in how
+    assert "0. " not in how
