@@ -175,3 +175,31 @@ def test_jev_pick_is_a_step_of_the_spawn_not_a_side_note():
     assert section.index("Jev picks first") < section.index("| Work | Agent |")
     assert "decide yourself" in section
 
+
+
+#: Wording the refinement phase (2026-12-24) replaced. Lower case, one space.
+SUPERSEDED = (
+    "show the coder only the observable criteria",
+    "the coder is shown only the observable criteria",
+    "pre-code plan",
+    "**s-size mechanics** → straight",
+    "for s-sized tasks, `[➖]`.",
+    "s size → straight to phase 3",
+    "binary search), then phase 3",
+    "or `phase-3-implementation.md`",
+    "model, a ticket's criteria",
+    "5 audit (t-full)",
+)
+
+
+def test_superseded_wording_is_gone_from_everything_an_agent_reads():
+    """An old rule left beside the new one of the opposite sign still gets read,
+    and whichever is closer to the action wins."""
+    root = ENGINE / "singularity"
+    texts = {p.relative_to(ENGINE).as_posix(): " ".join(p.read_text(encoding="utf-8").lower().split())
+             for folder in ("agents", "workflow", "skills")
+             for p in sorted((root / folder).rglob("*.md"))}
+    control = [name for name, text in texts.items() if "any work is a ticket on the board" in text]
+    assert control == ["singularity/skills/team-lead/SKILL.md"], "control: the scan reads nothing"
+    found = [f"{name}: {phrase}" for name, text in texts.items() for phrase in SUPERSEDED if phrase in text]
+    assert found == [], "superseded wording survives:\n  " + "\n  ".join(found)

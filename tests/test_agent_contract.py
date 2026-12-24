@@ -33,6 +33,13 @@ def test_investigator_complete(tmp_path):
     assert ac.missing("investigator", _write(tmp_path, _full())) == []
 
 
+def test_analyst_owes_the_preamble_and_a_memory_search_but_no_confidence_skill(tmp_path):
+    read, search = _use("Read", file_path=PREAMBLE), _use("Bash", command='mb search "x"')
+    done = _use("SubagentHandback", message="FILE: /tmp/r.md")
+    assert ac.missing("analyst", _write(tmp_path, [read, search, done])) == []
+    assert ac.missing("analyst", _write(tmp_path, [done], name="n.jsonl")) == ["preamble", "memory_search"]
+
+
 def test_confidence_needs_skill_and_summary_line(tmp_path):
     no_skill = [e for e in _full() if e["message"]["content"][0]["name"] != "Skill"]
     assert ac.missing("investigator", _write(tmp_path, no_skill)) == ["confidence"]

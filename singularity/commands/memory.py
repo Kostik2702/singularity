@@ -559,6 +559,8 @@ def _cmd_note_ticket(cfg, args) -> int:
             blocked_by=list(getattr(args, "blocked_by", None) or []),
             owns=list(getattr(args, "owns", None) or []),
             assignee=getattr(args, "assignee", None),
+            level=getattr(args, "level", None),
+            level_reason=getattr(args, "level_reason", None),
             goal=getattr(args, "goal", None) or "",
             criteria="\n".join(f"- [ ] {c.strip()}" for c in getattr(args, "criteria", None) or []
                                if c.strip()))

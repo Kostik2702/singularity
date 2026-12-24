@@ -35,7 +35,7 @@ mb code status|build [--all]|update|outline <file>|snippet|callers|callees|trace
                                  # the structural code graph (off until code_graph_enabled)
 mb jev status [--json]|key set|status|delete|on|off|ask|pick "<brief>"|log [--tail N] [--session S]
                                  # Jev decision API (off until `mb jev on`)
-mb board [next|show ID|move ID STATUS|start ID...|accept ID --verdict "..."|note ID "text"|assign ID|edit ID|check] [--project X] [--json]
+mb board [next|show ID|move ID STATUS|start ID...|accept ID --verdict "..."|note ID "text"|assign ID|edit ID|refine ID --from FILE|check] [--project X] [--json]
                                  # the ticket board (tickets/<project>/ in the vault)
 mb init            # write ~/.singularity.json pointer + folder tree
 mb uninstall       # remove hooks/scheduler jobs/daemon (vault untouched)
@@ -459,6 +459,9 @@ def _build_parser() -> argparse.ArgumentParser:
     nn.add_argument("--owns", action="append",
                     help="ticket only: a path or area the ticket owns (repeatable)")
     nn.add_argument("--assignee", help="ticket only: who works on it")
+    nn.add_argument("--level", help="ticket only: T0|T-lite|T-full|check")
+    nn.add_argument("--level-reason", dest="level_reason",
+                    help="ticket only: why this level (required for T0 and check)")
     nn.add_argument("--goal", help="ticket only: the Goal section text")
     nn.add_argument("--criteria", action="append",
                     help="ticket only: one acceptance criterion (repeatable, each a checklist line)")
@@ -469,7 +472,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ns.add_argument("--dry-run", action="store_true",
                     help="show the plan, write nothing")
 
-    bo = sub.add_parser("board", help="ticket board: columns, next, move, start, accept, note, assign, check")
+    bo = sub.add_parser("board", help="ticket board: columns, next, move, start, accept, note, assign, "
+                                      "refine, check")
     bo.add_argument("--project", help="only this project's tickets")
     bo.add_argument("--json", action="store_true")
     bosub = bo.add_subparsers(dest="board_action")
@@ -520,11 +524,22 @@ def _build_parser() -> argparse.ArgumentParser:
     boe.add_argument("--title")
     boe.add_argument("--priority")
     boe.add_argument("--kind")
+    boe.add_argument("--level", help="T0|T-lite|T-full|check")
+    boe.add_argument("--level-reason", dest="level_reason",
+                     help="why this level, written to the feed (required for T0 and check)")
     boe.add_argument("--blocked-by", dest="blocked_by", action="append")
     boe.add_argument("--remove-blocked-by", dest="remove_blocked_by", action="append")
     boe.add_argument("--owns", action="append")
     boe.add_argument("--remove-owns", dest="remove_owns", action="append")
     boe.add_argument("--by")
+    bor = _bo("refine", "write Requirements, criteria and Scenarios from a file")
+    bor.add_argument("id")
+    bor.add_argument("--from", dest="source", required=True, metavar="FILE",
+                     help="markdown with exactly ## Requirements, ## Acceptance criteria, ## Scenarios")
+    bor.add_argument("--check", action="store_true", help="lint FILE only, write nothing")
+    bor.add_argument("--tester", metavar="AGENT_ID", help="who wrote the scenarios (required to write)")
+    bor.add_argument("--analyst", metavar="AGENT_ID", help="who wrote the requirements (default: lead)")
+    bor.add_argument("--by")
     _bo("check", "invariants over every ticket", project=True)
 
     ll = sub.add_parser("llm", help="local inference server (llama-server + router)")

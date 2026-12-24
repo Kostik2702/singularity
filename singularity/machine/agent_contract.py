@@ -20,6 +20,7 @@ CONTRACTS: dict[str, tuple[str, ...]] = {
     "critic": ("preamble", "memory_search", "confidence"),
     "validator": ("preamble", "memory_search", "confidence"),
     "historian": ("preamble", "memory_search", "confidence"),
+    "analyst": ("preamble", "memory_search"),
     "coder": ("preamble", "diff_after_edit"),
     "web-implementer": ("preamble", "diff_after_edit"),
     "web-viewer": ("preamble",),

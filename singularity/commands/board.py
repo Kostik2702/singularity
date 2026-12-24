@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from ..knowledge import board as bd
@@ -13,7 +14,8 @@ def _row(t: dict[str, Any]) -> dict[str, Any]:
     fm = t["frontmatter"]
     return {"id": fm["id"], "title": str(fm.get("title", "")).removeprefix(f"{fm['id']} "),
             "project": fm.get("project"), "kind": fm.get("kind"), "status": fm.get("status"),
-            "priority": fm.get("priority"), "assignee": fm.get("assignee"),
+            "priority": fm.get("priority"), "level": fm.get("level"),
+            "assignee": fm.get("assignee"),
             "agent": fm.get("agent"), "blocked_by": fm.get("blocked_by") or [],
             "owns": fm.get("owns") or []}
 
@@ -97,6 +99,18 @@ def cmd_board(cfg, args) -> int:
             res = bd.add_note(vault, args.id, args.text, by=args.by)
             _out(args, {"ok": True, **res}, f"noted {args.id}")
             return 0
+        if action == "refine":
+            try:
+                text = Path(args.source).read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError) as exc:
+                return _fail(args, f"cannot read {args.source}: {exc}")
+            res = (bd.check_refinement(vault, args.id, text) if args.check else
+                   bd.refine(vault, args.id, text, tester=args.tester, analyst=args.analyst,
+                             by=args.by))
+            summary = ", ".join(f"{name} {n}" for name, n in res["counts"].items())
+            _out(args, {"ok": True, **res},
+                 f"{args.id}: {'file is clean' if args.check else 'refined'} ({summary})")
+            return 0
         if action == "assign":
             res = bd.assign(vault, args.id, assignee=args.assignee, agent=args.agent, by=args.by)
             _out(args, {"ok": True, **res}, f"assigned {args.id}")
@@ -104,6 +118,7 @@ def cmd_board(cfg, args) -> int:
         if action == "edit":
             changes = {"parent": args.parent, "goal": args.goal, "verdict": args.verdict, "title": args.title,
                        "priority": args.priority, "kind": args.kind,
+                       "level": args.level, "level_reason": args.level_reason,
                        "criteria": args.criteria, "add_criteria": args.add_criterion,
                        "blocked_by": args.blocked_by, "remove_blocked_by": args.remove_blocked_by,
                        "owns": args.owns, "remove_owns": args.remove_owns}
@@ -121,6 +136,8 @@ def cmd_board(cfg, args) -> int:
         vs = [v.as_dict() for v in exc.violations]
         return _fail(args, "; ".join(f"[{v['code']}] {v['message']}" for v in vs),
                      {"refused": vs, "forceable": bd.can_force(exc.violations)})
+    except bd.NotRefined as exc:
+        return _fail(args, str(exc), {"problems": exc.problems})
     except (bd.BoardError, tk.TicketError) as exc:
         return _fail(args, str(exc))
     return 2

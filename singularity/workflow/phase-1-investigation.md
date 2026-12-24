@@ -19,4 +19,4 @@ Parent: `_router.md`.
 - [ ] Confidence in a conclusion goes through the `confidence-calibration` skill (never by eye).
 - [ ] Auto-append to the learnings: findings (file:line), gaps closed and open, the root-cause hypothesis plus its %.
 
-**Exit:** conclusions with evidence and a calibrated % → `phase-1-5-grill.md` (if a plan or design comes next) or `phase-3-implementation.md`.
+**Exit:** conclusions with evidence and a calibrated % → `phase-1-5-grill.md` (if a plan or design comes next) or `phase-2-planning.md` (a small fix: its level is set there).

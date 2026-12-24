@@ -27,9 +27,12 @@ def wired(monkeypatch, cfg):
     return cfg
 
 
-def mk(cfg, title="t", *, status="backlog", criteria=GOOD, **kw):
+def mk(cfg, title="t", *, status="backlog", criteria=GOOD, level="check", **kw):
+    if level == "check":
+        kw.setdefault("level_reason", "tests only here")
+    # `check` needs no refinement: these tests are about the other rules
     path = tk.create_ticket(cfg.vault, cfg.data["projects"], "p", title,
-                            criteria=criteria, **kw)
+                            criteria=criteria, level=level, **kw)
     if status != "backlog":
         tk.update_ticket(path, fields={"status": status})
     return path.name.split(" - ")[0]
@@ -216,7 +219,8 @@ def test_note_appends_to_feed_only(wired, cfg, capsys):
     after = tk.parse_ticket(path)
     for name in (tk.SECTION_GOAL, tk.SECTION_CRITERIA, tk.SECTION_VERDICT):
         assert after["sections"][name] == before["sections"][name]
-    lines = after["sections"][tk.SECTION_FEED].splitlines()
+    created, *lines = after["sections"][tk.SECTION_FEED].splitlines()
+    assert created.endswith("lead: level check: tests only here")
     assert len(lines) == 2 and lines[0].endswith("exec: first") and lines[1].endswith("lead: second")
     assert after["frontmatter"]["updated"] != "2000-01-01"
     assert after["sections"][tk.SECTION_VERDICT] == "fine"
@@ -240,7 +244,7 @@ def test_two_parallel_notes_both_land(wired, cfg):
                               cwd=ENGINE) for tag in ("A", "B")]
     assert [p.wait(timeout=120) for p in procs] == [0, 0]
     feed = tk.parse_ticket(tk.find_ticket(cfg.vault, a))["sections"][tk.SECTION_FEED]
-    assert len(feed.splitlines()) == 30
+    assert len(feed.splitlines()) == 31      # 30 notes and the level line of `mk`
     for tag in "AB":
         for i in range(15):
             assert f"{tag}-{i}" in feed
@@ -280,7 +284,9 @@ def _new_ticket(*extra, title="Body"):
 
 
 def test_create_with_goal_and_criteria(wired, cfg):
-    assert _new_ticket("--goal", "Ship it", "--criteria", "works", "--criteria", "tested") == 0
+    assert _new_ticket("--goal", "Ship it", "--criteria", "works", "--criteria", "tested",
+                       # `check` needs no refinement, only its reason
+                       "--level", "check", "--level-reason", "tests only here") == 0
     got = tk.parse_ticket(tk.find_ticket(cfg.vault, "PP-1"))["sections"]
     assert got[tk.SECTION_GOAL] == "Ship it"
     assert got[tk.SECTION_CRITERIA] == "- [ ] works\n- [ ] tested"

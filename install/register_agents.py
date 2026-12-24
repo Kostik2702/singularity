@@ -39,6 +39,7 @@ TEMPLATE_VAULT = vault_token.TOKEN
 
 # Engine-owned council/workflow agents (source of truth in singularity/agents/).
 AGENTS = [
+    "analyst",
     "investigator",
     "critic",
     "validator",

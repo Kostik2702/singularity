@@ -430,6 +430,37 @@ def test_route_resolves_any_phase_not_only_the_entry():
     assert Path(proc.stdout.strip()).is_file()
 
 
+#: Every phase of the router, by the id a person types.
+PHASE_FILES = {
+    "SB": "phase-SB-step-back.md", "0": "phase-0-approach.md",
+    "1": "phase-1-investigation.md", "1.5": "phase-1-5-grill.md",
+    "2": "phase-2-planning.md", "2.5": "phase-2-5-refinement.md",
+    "3": "phase-3-implementation.md", "4": "phase-4-review.md",
+    "5": "phase-5-verify.md", "6": "phase-6-commit.md",
+    "7": "phase-7-docs-selflearn.md",
+}
+
+
+@pytest.mark.parametrize("phase_id,name", PHASE_FILES.items())
+def test_a_phase_id_resolves_to_its_own_file_and_no_neighbour(phase_id, name):
+    """`1` returned the grill and a new `2-5` file sorts before `2-planning`:
+    a prefix match answers with whichever neighbour sorts first."""
+    assert routing.resolve_phase(phase_id).name == name
+
+
+def test_every_phase_file_has_an_id_and_an_unknown_id_resolves_to_nothing():
+    assert sorted(PHASE_FILES.values()) == sorted(p.name for p in routing.WORKFLOW.glob("phase-*.md"))
+    for unknown in ("9", "2.9", "", "grill", "1.5.1"):
+        assert routing.resolve_phase(unknown) is None, unknown
+
+
+def test_the_plan_chain_stops_before_code_and_dev_passes_refinement():
+    plan = routing.CHAINS["plan"]["steps"]
+    assert plan[-1] == "2.5 Refinement" and not any("Implementation" in s for s in plan)
+    dev = routing.CHAINS["dev"]["steps"]
+    assert dev.index("2 Planning") < dev.index("2.5 Refinement") < dev.index("3 Implementation")
+
+
 def test_the_router_survives_an_unwritable_marker_directory(tmp_path):
     """The docstring called the marker "a nicety, not a gate". It was a gate:
     `mkdir`/`touch` ran before `render`, so one OSError killed the feature
