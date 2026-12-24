@@ -338,7 +338,13 @@ def _registered_router_command() -> str:
         "register_hooks_guard_probe", ENGINE / "install" / "register_hooks.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.HOOKS["UserPromptSubmit"][0]["hooks"][0]["command"]
+    command = mod.HOOKS["UserPromptSubmit"][0]["hooks"][0]["command"]
+    # The registered interpreter is the engine's .venv, which a fresh clone and CI lack.
+    # The path is rebuilt here, not read from the module, so a typo there still fails.
+    venv_python = ENGINE / ".venv" / ("Scripts/python.exe" if sys.platform.startswith("win")
+                                      else "bin/python")
+    assert command.count(f'"{venv_python}"') == 1, command
+    return command.replace(f'"{venv_python}"', f'"{sys.executable}"')
 
 
 @pytest.mark.parametrize("body", [None, "import sys\nsys.exit(2)\n",

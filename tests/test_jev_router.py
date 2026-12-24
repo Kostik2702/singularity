@@ -43,7 +43,8 @@ def world(tmp_path):
         servers.append(srv)
         (home / ".singularity.json").write_text(json.dumps(
             {"vault_path": str(vault), **({"jev_enabled": True} if enabled else {})}))
-        env = {**os.environ, "HOME": str(home), "MB_HOME": str(vault),
+        # Path.home() reads USERPROFILE on Windows and HOME elsewhere.
+        env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "MB_HOME": str(vault),
                "MB_JEV_ENDPOINT": srv.url, "MB_JEV_TEST": "1"}
         env.pop("CLAUDE_CODE_SESSION_ID", None)
         env["MB_JEV_API_KEY"] = key
@@ -58,7 +59,7 @@ def world(tmp_path):
 def run_hook(env, stdin, timeout=15):
     t0 = time.monotonic()
     proc = subprocess.run([sys.executable, str(HOOK)], input=stdin, capture_output=True,
-                          text=True, env=env, cwd=ENGINE, timeout=timeout)
+                          text=True, encoding="utf-8", env=env, cwd=ENGINE, timeout=timeout)
     return proc, time.monotonic() - t0
 
 
@@ -161,6 +162,7 @@ def test_the_state_is_redacted_before_it_leaves(world):
     srv, env = world()
     secret = "sk-ant-api03-" + "A" * 40
     run_hook(env, event(f"deploy with {secret} now"))
+    assert len(srv.requests) == 1
     assert secret not in srv.sent_text()
 
 
@@ -299,7 +301,13 @@ def _registered_command():
         "register_hooks_guard_probe", ENGINE / "install" / "register_hooks.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.HOOKS["UserPromptSubmit"][1]["hooks"][0]["command"]
+    command = mod.HOOKS["UserPromptSubmit"][1]["hooks"][0]["command"]
+    # The registered interpreter is the engine's .venv, which a fresh clone and CI lack.
+    # The path is rebuilt here, not read from the module, so a typo there still fails.
+    venv_python = ENGINE / ".venv" / ("Scripts/python.exe" if sys.platform.startswith("win")
+                                      else "bin/python")
+    assert command.count(f'"{venv_python}"') == 1, command
+    return command.replace(f'"{venv_python}"', f'"{sys.executable}"')
 
 
 @pytest.mark.parametrize("body", [None, "import sys\nsys.exit(2)\n",
@@ -315,14 +323,15 @@ def test_the_registered_command_exits_zero_whatever_happens_to_the_hook(tmp_path
     if body is not None:
         target.write_text(body)
     proc = subprocess.run(cmd.replace(real, target.as_posix()), shell=True,
-                          input=event(), capture_output=True, text=True, timeout=20)
+                          input=event(), capture_output=True, text=True, encoding="utf-8",
+                          timeout=20)
     assert proc.returncode == 0 and proc.stdout == ""
 
 
 def test_the_registered_command_still_delivers_the_hooks_answer(world):
     srv, env = world(reply(200, verdict(score=1.0, conf=0.9, followup=0.1)))
     proc = subprocess.run(_registered_command(), shell=True, input=event(), capture_output=True,
-                          text=True, env=env, cwd=ENGINE, timeout=20)
+                          text=True, encoding="utf-8", env=env, cwd=ENGINE, timeout=20)
     assert proc.returncode == 0
     assert "haiku·low" in json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
 

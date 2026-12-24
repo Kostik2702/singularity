@@ -103,6 +103,11 @@ def _journal_write(path: Path, original: bytes) -> Path:
 def _pid_alive(pid: int) -> bool:
     if pid == os.getpid():
         return False
+    if sys.platform.startswith("win"):
+        # Signal 0 is CTRL_C_EVENT on Windows: os.kill(pid, 0) interrupted the pytest
+        # session on CI. Not singularity.platform: this tool plants defects in that package.
+        import psutil
+        return psutil.pid_exists(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

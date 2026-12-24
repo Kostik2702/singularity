@@ -6,17 +6,20 @@ planted every case into real repo files; the run was killed and left
 here runs on throwaway files under `tmp_path` with PLANT_ROOT pointing there --
 never on the repository or `tests/plants.json`.
 """
+import importlib.util
 import json
 import os
 import signal
 import subprocess
 import sys
 import time
+import types
 from pathlib import Path
 
 import pytest
 
 PLANT = Path(__file__).resolve().parents[1] / "tools" / "plant.py"
+WINDOWS = sys.platform.startswith("win")
 ORIGINAL = b"ANCHOR\r\n\x00\xff tail\n"          # CRLF + NUL + non-UTF-8: byte-exactness
 
 
@@ -72,6 +75,19 @@ def journals(tmp_path):
     return list((tmp_path / ".mb" / "plant").glob("*.json"))
 
 
+def kill_orphan(marker):
+    # Windows has no SIGKILL; there any other signal number terminates the process.
+    os.kill(int(marker.read_text()), getattr(signal, "SIGKILL", signal.SIGTERM))
+
+
+def assert_next_start_recovers(tmp_path, subject):
+    code, out, err = run(tmp_path, spec_file(tmp_path, [case("later")]))
+    assert subject.read_bytes() == ORIGINAL
+    assert "RECOVERED" in err and str(subject) in err
+    assert journals(tmp_path) == []
+    assert "later" in out                              # the new run itself proceeded
+
+
 # --- argument parsing -----------------------------------------------------------
 
 def test_help_prints_usage_and_touches_nothing(world):
@@ -111,6 +127,8 @@ def test_only_matching_nothing_is_an_error_not_a_vacuous_pass(world):
 
 # --- interruption ---------------------------------------------------------------
 
+@pytest.mark.skipif(WINDOWS, reason="Windows: SIGTERM is TerminateProcess, which runs no handler, "
+                                    "and send_signal cannot deliver SIGINT")
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
 def test_a_signal_mid_run_restores_the_file_byte_for_byte(world, sig):
     tmp, subject = world
@@ -132,15 +150,11 @@ def test_a_sigkilled_run_is_repaired_at_the_next_start(world):
     wait_for(marker)
     p.kill()
     p.communicate()
-    os.kill(int(marker.read_text()), signal.SIGKILL)   # the orphaned sleeper
+    kill_orphan(marker)                                # the orphaned sleeper
     assert b"PLANTED" in subject.read_bytes(), "SIGKILL must leave the plant behind (premise)"
     assert len(journals(tmp)) == 1
 
-    code, out, err = run(tmp, spec_file(tmp, [case("later")]))
-    assert subject.read_bytes() == ORIGINAL
-    assert "RECOVERED" in err and str(subject) in err
-    assert journals(tmp) == []
-    assert "later" in out                              # the new run itself proceeded
+    assert_next_start_recovers(tmp, subject)
 
 
 def test_a_journal_of_a_live_process_is_left_alone(world):
@@ -150,12 +164,19 @@ def test_a_journal_of_a_live_process_is_left_alone(world):
     try:
         wait_for(marker)
         planted = subject.read_bytes()
+        [journal] = journals(tmp)
+        recorded = journal.read_bytes()
         code, out, err = run(tmp, spec_file(tmp, [case("other", old="ANCHOR2", new="X")]), "-k", "other")
         assert "RECOVERED" not in err
         assert subject.read_bytes() == planted        # the live run is not sabotaged
+        assert journal.read_bytes() == recorded
+        assert p.poll() is None
     finally:
         p.terminate()
         p.communicate(timeout=30)
+    if WINDOWS:                                        # terminate() runs no handler there
+        kill_orphan(marker)
+        assert_next_start_recovers(tmp, subject)
     assert subject.read_bytes() == ORIGINAL
 
 
@@ -164,3 +185,34 @@ def test_a_normal_run_leaves_no_journal_and_the_original_bytes(world):
     code, out, _ = run(tmp, spec_file(tmp, [case(cmd=[sys.executable, "-c", "pass"], expect="GREEN")]))
     assert code == 0
     assert subject.read_bytes() == ORIGINAL and journals(tmp) == []
+
+
+# --- liveness on Windows --------------------------------------------------------
+
+def windows_plant(monkeypatch, psutil):
+    """plant.py as it behaves on Windows, with `os.kill` forbidden."""
+    spec = importlib.util.spec_from_file_location("plant_windows_probe", PLANT)
+    plant = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plant)
+
+    def forbidden(*args):
+        raise AssertionError(f"os.kill{args}: signal 0 is CTRL_C_EVENT on Windows")
+
+    monkeypatch.setattr(plant.os, "kill", forbidden)
+    monkeypatch.setattr(plant.sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "psutil", psutil)     # None makes the import fail
+    return plant
+
+
+def test_windows_tells_a_live_pid_from_a_dead_one_without_signals(monkeypatch):
+    live, dead = os.getpid() + 1, os.getpid() + 2
+    plant = windows_plant(monkeypatch,
+                          types.SimpleNamespace(pid_exists=lambda pid: pid == live))
+    assert plant._pid_alive(live) is True
+    assert plant._pid_alive(dead) is False
+
+
+def test_windows_without_psutil_refuses_loudly(monkeypatch):
+    plant = windows_plant(monkeypatch, None)
+    with pytest.raises(ImportError):
+        plant._pid_alive(os.getpid() + 1)

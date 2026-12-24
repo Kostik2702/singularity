@@ -100,7 +100,8 @@ def test_retry_after_is_honoured(server):
     srv = server(reply(429, {}, {"retry-after": "0.3"}), reply(200, answers_for(Q)))
     t0 = time.monotonic()
     client.ask("s", Q, key=KEY, endpoint=srv.url)
-    assert time.monotonic() - t0 >= 0.3
+    # The Windows monotonic clock advances in steps of about 16 ms.
+    assert time.monotonic() - t0 >= 0.3 - 0.016
 
 
 def test_a_slow_server_is_a_timeout(server):

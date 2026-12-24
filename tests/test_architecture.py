@@ -79,9 +79,9 @@ def _imports_module(src: str, target: str) -> bool:
                 return True
             if node.level and mod == "" and any(a.name == target for a in node.names):
                 return True
-        elif isinstance(node, ast.Import):
-            if any(a.name in (target, f"singularity.{target}") for a in node.names):
-                return True
+        elif isinstance(node, ast.Import) and any(
+                a.name in (target, f"singularity.{target}") for a in node.names):
+            return True
     return False
 
 
