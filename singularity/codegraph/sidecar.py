@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from ..log import log
+from ..platform.fslock import try_lock, unlock
 
 SIDECAR_NAME = "graph-last.json"
 _LOCK_NAME = "graph-last.lock"
@@ -215,40 +216,13 @@ def _locked(graph_dir: Path) -> Iterator[None]:
     fd = os.open(graph_dir / _LOCK_NAME, os.O_RDWR | os.O_CREAT)
     try:
         deadline = time.monotonic() + _LOCK_WAIT_SECONDS
-        while not _try_lock(fd):
+        while not try_lock(fd):
             if time.monotonic() >= deadline:
                 raise SidecarBusy(f"{graph_dir / _LOCK_NAME} held for {_LOCK_WAIT_SECONDS:.0f}s")
             time.sleep(_LOCK_POLL_SECONDS)
         try:
             yield
         finally:
-            _unlock(fd)
+            unlock(fd)
     finally:
         os.close(fd)
-
-
-def _try_lock(fd: int) -> bool:
-    if os.name == "nt":
-        import msvcrt
-        os.lseek(fd, 0, os.SEEK_SET)
-        try:
-            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-        except OSError:
-            return False
-        return True
-    import fcntl
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
-def _unlock(fd: int) -> None:
-    if os.name == "nt":
-        import msvcrt
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-        fcntl.flock(fd, fcntl.LOCK_UN)

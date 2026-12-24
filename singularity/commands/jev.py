@@ -78,13 +78,13 @@ def _key_backend(key: str | None) -> str | None:
     return secrets.backend() if key else None
 
 
-def status_payload(cfg) -> dict:
+def status_payload(cfg, snap) -> dict:
     from .. import jev
     from ..jev import client, log
 
     session = _session()
     key = client.resolve_key()
-    total = log.stats(cfg)
+    total = log.summarize(snap)                # one snapshot: both sums are of one moment
     budget = cfg.get("jev_budget_usd")
     return {
         "enabled": jev.enabled(cfg),
@@ -94,7 +94,7 @@ def status_payload(cfg) -> dict:
         "journal": str(log.path(cfg)),
         "budget_usd": budget,
         "total_cost": total["cost_total"],
-        "session_cost": log.stats(cfg, session)["cost_total"] if session else None,
+        "session_cost": log.summarize(snap, session)["cost_total"] if session else None,
         "session": session,
         "balance_usd": budget - total["cost_total"] if budget is not None else None,
         "by_size": total["by_size"],
@@ -102,11 +102,19 @@ def status_payload(cfg) -> dict:
         "errors": total["errors"],
         "calls": total["calls"],
         "cost_by_kind": total["cost_by_kind"],
+        "cost_incomplete": bool(snap.unread),
     }
 
 
 def _status(cfg, args) -> int:
-    data = status_payload(cfg)
+    from ..jev import log
+
+    snap = log.snapshot(cfg)
+    data = status_payload(cfg, snap)
+    if snap.unread:
+        print(f"[mb] jev cost is incomplete, not read: {', '.join(snap.unread)}"
+              + ("; journal rotation is stopped" if snap.rotation_stopped else ""),
+              file=sys.stderr)
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
         return 0

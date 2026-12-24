@@ -8,8 +8,12 @@ reproduced it, so these tests simulate the refusal rather than wait for it.
 """
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -96,6 +100,45 @@ def test_the_ingest_registry_waits_out_a_lock_being_released(tmp_path, monkeypat
     _refusing(monkeypatch, cfg.ingest_lock_dir, times=2)
     sources.attach_notes(cfg, sid, ["reference/n.md"], log=True)
     assert sources.get(cfg, sid)["derived_notes"] == ["reference/n.md"]
+
+
+def test_a_file_lock_excludes_until_it_is_released_or_closed(tmp_path):
+    target = tmp_path / "x.lock"
+    first, second = (os.open(target, os.O_RDWR | os.O_CREAT) for _ in range(2))
+    try:
+        assert fslock.try_lock(first) is True
+        assert fslock.try_lock(second) is False
+        fslock.unlock(first)
+        assert fslock.try_lock(second) is True
+        assert fslock.try_lock(first) is False
+    finally:
+        os.close(second)
+    try:
+        assert fslock.try_lock(first) is True
+    finally:
+        os.close(first)
+
+
+def test_a_file_lock_is_free_again_once_its_holder_is_killed(tmp_path):
+    target = tmp_path / "x.lock"
+    code = ("import os, sys, time; from singularity.platform import fslock; "
+            "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT); "
+            "print(fslock.try_lock(fd), flush=True); time.sleep(60)")
+    holder = subprocess.Popen([sys.executable, "-c", code, str(target)], cwd=ENGINE,
+                              stdout=subprocess.PIPE, text=True)
+    fd = os.open(target, os.O_RDWR | os.O_CREAT)
+    try:
+        assert holder.stdout.readline().strip() == "True"
+        assert fslock.try_lock(fd) is False
+        holder.kill()
+        holder.communicate(timeout=30)
+        deadline = time.monotonic() + 10      # Windows may free a dead process's lock late
+        while not (free := fslock.try_lock(fd)) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert free
+    finally:
+        holder.kill()
+        os.close(fd)
 
 
 def test_every_directory_lock_goes_through_make_lock_dir():
