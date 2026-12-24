@@ -1,3 +1,8 @@
+# LF everywhere, on every OS: tools/plant.py compares bytes, so a CRLF checkout
+# on Windows hides every multi-line anchor of tests/plants.json (SING-97).
+# This rule stays first: a later line wins, and the cmd shims below need CRLF.
+* text=auto eol=lf
+
 # POSIX shims must stay LF: a CRLF-rewritten sh script dies in Git Bash with
 # "/bin/sh^M" — the same silent-death class as the 2026-07-14 bin/mb incident.
 bin/mb text eol=lf
