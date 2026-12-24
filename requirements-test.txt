@@ -12,8 +12,9 @@ pytest>=7.0
 # so CI must install what [project.optional-dependencies] imgqa declares.
 Pillow>=10
 scipy>=1.10
-# lint gate: `ruff check .` must stay at zero (tests/test_lint_gate.py)
-ruff>=0.6
+# lint gate: `ruff check .` must stay at zero (tests/test_lint_gate.py).
+# Exact pin, same as pyproject's `dev` extra: a newer ruff brings new findings.
+ruff==0.17.8
 # graph extra (CODE-GRAPH): the code graph's tests parse real code, so CI needs
 # the parser. Exact pins, same as pyproject's `graph` extra.
 tree-sitter==0.26.0

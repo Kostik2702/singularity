@@ -372,8 +372,8 @@
   {
     "label": "jev journal: a rotated generation's cost is dropped, not carried",
     "file": "singularity/jev/log.py",
-    "old": "            if lost:\n",
-    "new": "            if False:\n",
+    "old": "            cost, through = cost + sum(map(_price, _rows_of(fold.read_bytes()))), n\n",
+    "new": "            cost, through = cost, n\n",
     "cmd": [
       "{python}",
       "-m",

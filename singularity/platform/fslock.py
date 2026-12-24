@@ -17,6 +17,10 @@ there the directory goes at once.
 call created the lock, False when someone else holds it or is releasing it.
 A `PermissionError` that outlasts `PENDING_SECONDS` is a real one and is
 raised: delete-pending ends when the last handle closes, milliseconds later.
+
+`try_lock` and `unlock` are the other kind: an OS lock on a lock file that is
+never deleted (flock on POSIX, a byte-range lock on Windows). The OS drops it
+with the handle, so a dead holder needs no takeover rule.
 """
 from __future__ import annotations
 
@@ -90,3 +94,32 @@ def break_stale_lock(lock: Path, max_age: float) -> bool:
             breaker.rmdir()
         except OSError:
             pass
+
+
+def try_lock(fd: int) -> bool:
+    """One non-blocking attempt at an exclusive lock on the open file `fd`."""
+    if os.name == "nt":
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+    import fcntl
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+def unlock(fd: int) -> None:
+    """Release what `try_lock` took; closing `fd` or dying releases it too."""
+    if os.name == "nt":
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_UN)

@@ -52,7 +52,21 @@ The key is read from stdin only, stored in the OS keyring under the fixed name `
 
 ## Journal
 
-`<vault>/.mb/machines/<host>/jev/log.jsonl`, one JSON object per line (`mb jev status --json` prints the path). Fields: `ts, session, kind (router|pick|search|ask|probe), head, chars, size, followup, confidence, decided (jev|self), route, cost, ms, model, request_id, error ("<kind>:<status>" or null), test`. Past 5 MiB the file rotates to `log.1.jsonl` under a lock. The generation that rotation overwrites is first summed into `totals.json` (`{"cost": ...}`) next to the journal, and `mb jev status` (`total_cost`, hence `balance_usd`) is both generations plus that carry, so the all-time cost never resets. `error` is `"<kind>:<status>"`, with `null` spelled out when there is no status (`"timeout:null"`). A call whose answer cannot be read, or that times out after the vendor processed it, is logged at cost 0: the balance is slightly optimistic by those.
+`<vault>/.mb/machines/<host>/jev/log.jsonl`, one JSON object per line (`mb jev status --json` prints the path). Fields: `ts, session, kind (router|pick|search|ask|probe), head, chars, size, followup, confidence, decided (jev|self), route, cost, ms, model, request_id, error ("<kind>:<status>" or null), test`. `error` is `"<kind>:<status>"`, with `null` spelled out when there is no status (`"timeout:null"`). A call whose answer cannot be read, or that times out after the vendor processed it, is logged at cost 0: the balance is slightly optimistic by those. A cost that is not a finite number counts as 0; a character that cannot be written as utf-8 is replaced.
+
+The all-time cost (`total_cost`, hence `balance_usd`) counts every recorded line once and never resets. Writing the journal is best-effort and never costs the call it describes.
+
+**Lock.** Appending, rotating and reading take turns under one OS lock on `log.lock`, next to the journal. The file is never deleted; the OS releases the lock of a process that dies, so there is nothing to clean up. A writer waits 0.3 s, a reader 2 s.
+
+**Side files.** A writer that does not get the lock in time, or cannot open `log.jsonl`, writes its line into a new `log.late-<pid>-<random>.jsonl`. Reading adds these in and places their lines by `ts`. They hold one line each and nothing removes them: merging them back would be one more step that can be cut off halfway.
+
+**Rotation, fold files, `through`.** Past 5 MiB, `log.1.jsonl` is renamed to `log.fold-<n>.jsonl` (`n` = `through` + 1), `log.jsonl` becomes `log.1.jsonl`, one atomic write puts `{"cost": ..., "through": n}` into `totals.json`, and the fold file is deleted. The total is the lines of `log.jsonl`, `log.1.jsonl` and the side files, plus `cost`, plus every fold file numbered above `through`, so a step that is refused (on Windows, a file another program holds open) or a killed process changes nothing. A later rotation finishes what is left; until then `log.jsonl` grows past the limit. Rows of rotated generations no longer appear in `calls` or `mb jev log`, only their cost in the total.
+
+**Incomplete cost.** What exists and cannot be read is never taken for empty. `mb jev status` then shows the known part, writes one line to stderr naming what was not read, and sets `cost_incomplete` in `--json` (exit code 0). A damaged or unreadable `totals.json` is counted as 0 and stops rotation until someone repairs it; nothing repairs it automatically.
+
+**Reading without the lock.** After 2 s of waiting (or when the lock file cannot be opened) a reader answers without the lock. If a rotation is in progress right then, that one answer may be off, with no warning; the next one is right.
+
+**Filesystems without lock support** answer as if the lock were always taken: every write waits 0.3 s and goes to a side file. The total stays right, the folder fills with side files, and rotation never runs.
 
 ## Drill
 

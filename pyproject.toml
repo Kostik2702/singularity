@@ -47,7 +47,7 @@ graph = ["tree-sitter==0.26.0", "tree-sitter-python==0.25.0",
 # and the only way to know about `requirements-test.txt` was to read the CI
 # workflow. `tests/test_dev_extras_parity.py` pins this group to that file,
 # which stays the CI entry point.
-dev = ["singularity[imgqa,secrets,graph]", "pytest>=7.0", "ruff>=0.6"]
+dev = ["singularity[imgqa,secrets,graph]", "pytest>=7.0", "ruff==0.17.8"]
 
 [project.scripts]
 mb = "singularity.cli:main"

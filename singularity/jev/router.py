@@ -80,7 +80,8 @@ def skip_reason(prompt) -> str | None:
 
 def state_of(prompt: str) -> str:
     text = prompt if len(prompt) <= MAX_PROMPT_CHARS else prompt[:TRUNCATED_STATE_CHARS]
-    return redact(text).text
+    # a lone surrogate cannot be sent at all: replaced, as the journal replaces it
+    return redact(text).text.encode("utf-8", errors="replace").decode("utf-8")
 
 
 def decide(answers: dict, previous_route: str | None = None) -> dict:
@@ -148,7 +149,7 @@ def remember_route(cfg, session: str | None, route: str | None) -> None:
         del data[stale]
     try:
         atomic_write_json(_routes_path(cfg), data)
-    except OSError:
+    except (OSError, UnicodeError):    # a session id with a lone surrogate
         pass
 
 

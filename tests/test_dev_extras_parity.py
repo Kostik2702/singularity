@@ -35,34 +35,51 @@ def _name(requirement: str) -> str:
     return base.strip().lower().replace("_", "-")
 
 
-def _requirements_test_txt() -> set[str]:
-    out = set()
-    for line in REPO.joinpath("requirements-test.txt").read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            out.add(_name(line))
-    return out
+def _requirements_test_lines() -> list[str]:
+    text = REPO.joinpath("requirements-test.txt").read_text(encoding="utf-8")
+    lines = (line.split("#", 1)[0].strip() for line in text.splitlines())
+    return [line for line in lines if line]
 
 
-def _dev_extra_packages() -> set[str]:
+def _dev_extra_requirements() -> list[str]:
     """The `dev` extra, with its self-reference to this project's own extras
     expanded — that indirection is the point, so the test has to follow it."""
     proj = _load_pyproject()["project"]
     extras = proj["optional-dependencies"]
-    out = {_name(r) for r in proj["dependencies"]}
+    out = list(proj["dependencies"])
     for req in extras["dev"]:
         if _name(req) == "singularity":
             named = re.search(r"\[([^\]]+)\]", req)
             assert named, "a self-reference without extras installs nothing extra"
             for extra in named.group(1).split(","):
-                out |= {_name(r) for r in extras[extra.strip()]}
+                out += extras[extra.strip()]
         else:
-            out.add(_name(req))
+            out.append(req)
     return out
+
+
+def _requirements_test_txt() -> set[str]:
+    return {_name(r) for r in _requirements_test_lines()}
+
+
+def _dev_extra_packages() -> set[str]:
+    return {_name(r) for r in _dev_extra_requirements()}
+
+
+def _exact_pins(requirements: list[str]) -> set[tuple[str, str]]:
+    matches = ((r, re.search(r"==\s*([^\s;,]+)", r)) for r in requirements)
+    return {(_name(r), m.group(1)) for r, m in matches if m}
 
 
 def test_dev_extra_matches_ci_requirements():
     assert _dev_extra_packages() == _requirements_test_txt()
+
+
+def test_exact_pins_match_ci_requirements():
+    ci = _exact_pins(_requirements_test_lines())
+    dev = _exact_pins(_dev_extra_requirements())
+    assert dev == ci
+    assert "ruff" in {name for name, _ in ci}, "an unpinned ruff lints differently in CI"
 
 
 def test_dev_extra_brings_pytest():
