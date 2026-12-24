@@ -16,6 +16,8 @@ DEFAULT_MODELS = {
     "scout": "haiku",
     "advisor": "fable",
     "coder": "sonnet",
+    "analyst": "opus",
+    "tester": "sonnet",
     "web-implementer": "sonnet",
     "historian": "sonnet",
     "investigator": "opus",
@@ -28,6 +30,8 @@ DEFAULT_MODELS = {
 DEFAULT_EFFORTS = {
     "scout": "low",
     "coder": "medium",
+    "analyst": "high",
+    "tester": "medium",
     "historian": "medium",
     "web-implementer": "medium",
     "investigator": "high",
@@ -37,7 +41,8 @@ DEFAULT_EFFORTS = {
     "web-viewer": "high",
 }
 
-TURN_LIMITS = {"scout": 30, "advisor": 8, "coder": 100, "reviewer": 80, "investigator": 120}
+TURN_LIMITS = {"scout": 30, "advisor": 8, "coder": 100, "reviewer": 80, "investigator": 120,
+               "analyst": 60, "tester": 100}
 
 
 def frontmatter(name: str) -> list[str]:
@@ -64,6 +69,8 @@ def test_new_agents_are_deployed():
     spec.loader.exec_module(module)
     assert "scout" in module.AGENTS
     assert "advisor" in module.AGENTS
+    assert "analyst" in module.AGENTS
+    assert "tester" in module.AGENTS
 
 
 def test_preamble_returns_questions_without_stopping():
@@ -109,7 +116,8 @@ def test_agent_turn_limits():
 def test_heavy_agents_carry_a_tool_allowlist():
     """Without an allowlist the first request carried ~52k chars of tool schemas
     (36k of them the `Artifact` tool these agents never use) against ~6k for scout."""
-    wanted = {"coder": {"Edit", "Write"}, "reviewer": set(), "investigator": set()}
+    wanted = {"coder": {"Edit", "Write"}, "reviewer": set(), "investigator": set(),
+              "analyst": {"Write"}, "tester": {"Edit", "Write"}}
     for name, extra in wanted.items():
         line = next((x for x in frontmatter(name) if x.startswith("tools:")), None)
         assert line, f"{name} has no tools: allowlist"

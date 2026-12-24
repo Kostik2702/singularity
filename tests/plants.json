@@ -496,6 +496,22 @@
     "expect": "RED"
   },
   {
+    "label": "board: the refinement gate passes every ticket",
+    "file": "singularity/knowledge/board.py",
+    "old": "    return Violation(\"not_refined\", message)",
+    "new": "    return None",
+    "cmd": [
+      "{python}",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_refinement.py",
+      "-k",
+      "gate or check_reports or forced"
+    ],
+    "expect": "RED"
+  },
+  {
     "label": "board: WIP limit lets one ticket past it (>= becomes >)",
     "file": "singularity/knowledge/board.py",
     "old": "if len(running) >= limit:",
@@ -652,8 +668,8 @@
   {
     "label": "board edit: status becomes an editable field",
     "file": "singularity/knowledge/board.py",
-    "old": "EDITABLE_FM = (\"priority\", \"kind\")",
-    "new": "EDITABLE_FM = (\"priority\", \"kind\", \"status\")",
+    "old": "EDITABLE_FM = (\"priority\", \"kind\", \"level\")",
+    "new": "EDITABLE_FM = (\"priority\", \"kind\", \"level\", \"status\")",
     "cmd": [
       "{python}",
       "-m",

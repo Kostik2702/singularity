@@ -14,6 +14,9 @@ Refusal codes (stable, they appear in `--json`):
     unknown_ref          `blocked_by` / `parent` names no ticket      (never bypassed)
     blocked_open         a `blocked_by` ticket is not done            (force-able)
     no_criteria          empty "Acceptance criteria"                  (force-able)
+    not_refined          level not chosen, or T-lite / T-full with sections the
+                         refinement lint rejects (backlog -> ready and
+                         ready -> in-progress only)                    (force-able)
     wip_limit            too many tickets in-progress in the project  (force-able)
     owns_overlap         `owns` collides with an in-progress ticket   (force-able)
 
@@ -35,8 +38,17 @@ Public API:
     find_cycle(blocked)                 -> list[str] | None   a blocked_by cycle (incl. self-block)
     edit(vault, ticket_id, changes, by=None) -> dict
         `changes` keys: parent, goal, criteria (list, replaces), add_criteria (list), verdict,
-        title, priority, kind, blocked_by / remove_blocked_by, owns / remove_owns.
+        title, priority, kind, level / level_reason, blocked_by / remove_blocked_by,
+        owns / remove_owns.
         id, status and project are refused (status moves only through `move`).
+    check_refinement(vault, ticket_id, text)       -> dict   lint a refinement file, write nothing
+    refine(vault, ticket_id, text, tester, analyst=None, by=None) -> dict
+        write Requirements, Acceptance criteria and Scenarios from the file in one
+        locked update; what it replaces in the three goes to the Feed line.
+
+The gate applies to the kinds of OWNS_KINDS and only to a ticket whose
+frontmatter HAS `level`: one created before refinement has none and stays exempt
+until a level is set.
 """
 from __future__ import annotations
 
@@ -45,6 +57,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import refinement as rf
 from . import tickets as tk
 
 DEFAULT_WIP_LIMIT = 4
@@ -52,7 +65,12 @@ DEFAULT_WIP_LIMIT = 4
 OWNS_KINDS = ("feature", "task", "bug", "chore")
 _CRITERIA_FROM = ("ready", "in-progress", "review", "done")
 _PLACEHOLDERS = {"tbd", "todo", "-", "- [ ]", "*", "n/a", "..."}
-_FORCEABLE = ("blocked_open", "no_criteria", "wip_limit", "owns_overlap", "no_verdict", "no_owns")
+_FORCEABLE = ("blocked_open", "no_criteria", "wip_limit", "owns_overlap", "no_verdict", "no_owns",
+              "not_refined")
+# the moves that start work; a return (from blocked or review) is not refined anew
+_REFINEMENT_GATED = (("backlog", "ready"), ("ready", "in-progress"))
+_REFINED_LEVELS = ("T-lite", "T-full")
+_REFINABLE_STATUSES = ("backlog", "ready", "blocked")
 
 TRANSITIONS: dict[str, tuple[str, ...]] = {
     "backlog": ("ready", "blocked"),
@@ -175,6 +193,22 @@ def _allowed(ticket: dict[str, Any], target: str) -> bool:
     return target in TRANSITIONS.get(current, ())
 
 
+def _not_refined(ticket: dict[str, Any]) -> Violation | None:
+    fm, tid = _fm(ticket), _id(ticket)
+    if fm.get("kind") not in OWNS_KINDS or "level" not in fm:
+        return None
+    level = fm["level"]
+    if level not in tk.LEVELS:
+        message = (f"{tid} has {'no level' if level is None else f'an unknown level {level!r}'}: "
+                   f"choose one (mb board edit {tid} --level {'|'.join(tk.LEVELS)})")
+    elif level in _REFINED_LEVELS and (problems := rf.lint(ticket["sections"])):
+        message = (f"{tid} is {level} and not refined: {'; '.join(problems)} "
+                   f"(mb board refine {tid} --from FILE)")
+    else:
+        return None
+    return Violation("not_refined", message)
+
+
 def check_move(tickets: list[dict[str, Any]], ticket: dict[str, Any],
                target: str, limit: int) -> list[Violation]:
     """Every reason `ticket` may not go to `target`; empty means allowed."""
@@ -195,6 +229,8 @@ def check_move(tickets: list[dict[str, Any]], ticket: dict[str, Any],
         out.append(Violation("unknown_ref", f"{tid} refers to {ref}, which is not a ticket"))
     if target in _CRITERIA_FROM and not criteria_filled(ticket["sections"][tk.SECTION_CRITERIA]):
         out.append(Violation("no_criteria", f"{tid} has no acceptance criteria"))
+    if (current, target) in _REFINEMENT_GATED and (unrefined := _not_refined(ticket)):
+        out.append(unrefined)
     if target == "in-progress":
         open_ = _open_blockers(ticket, by_id)
         if open_:
@@ -257,6 +293,8 @@ def check_all(tickets: list[dict[str, Any]], limit_for: Any) -> list[dict[str, s
             add(t, Violation("unknown_ref", f"refers to {ref}, which is not a ticket"))
         if status in _CRITERIA_FROM and not criteria_filled(t["sections"][tk.SECTION_CRITERIA]):
             add(t, Violation("no_criteria", f"is '{status}' without acceptance criteria"))
+        if status == "ready" and (unrefined := _not_refined(t)):
+            add(t, unrefined)
         if status in ("in-progress", "review", "done"):
             open_ = _open_blockers(t, by_id)
             if open_ and status == "in-progress":
@@ -334,7 +372,11 @@ def move(vault: Path, cfg_get: Any, ticket_id: str, target: str,
 
     def feed_for(parsed: dict[str, Any]) -> str:
         line = f"status {_fm(parsed).get('status')} -> {target}"
-        return line + (f" [force: {force_reason}]" if force_reason else "")
+        if force_reason:
+            line += f" [force: {force_reason}]"
+        if state.get("forced"):
+            line += f" (bypassed: {', '.join(dict.fromkeys(v.code for v in state['forced']))})"
+        return line
 
     result = tk.update_ticket(path, fields=fields, feed=feed_for, by=by, check=gate)
     return {"id": ticket_id, "from": state["from"], "to": target,
@@ -347,6 +389,81 @@ def add_note(vault: Path, ticket_id: str, text: str, by: str | None = None) -> d
     path = _need(vault, ticket_id)
     tk.update_ticket(path, feed=text, by=by)
     return {"id": ticket_id, "path": str(path)}
+
+
+class NotRefined(BoardError):
+    """A refinement file the lint rejects; `problems` lists every reason."""
+
+    def __init__(self, ticket_id: str, problems: list[str]):
+        super().__init__(f"{ticket_id}: the refinement file is not clean:\n  " + "\n  ".join(problems))
+        self.problems = problems
+
+
+def _refinement_sections(ticket_id: str, text: str) -> dict[str, str]:
+    sections, problems = rf.split_file(text)
+    problems = problems or rf.lint(sections)
+    if problems:
+        raise NotRefined(ticket_id, problems)
+    return sections
+
+
+def check_refinement(vault: Path, ticket_id: str, text: str) -> dict[str, Any]:
+    """Lint a refinement file for an existing ticket; nothing is written."""
+    _need(vault, ticket_id)
+    return {"id": ticket_id, "counts": rf.counts(_refinement_sections(ticket_id, text))}
+
+
+def refine(vault: Path, ticket_id: str, text: str, tester: str | None,
+           analyst: str | None = None, by: str | None = None) -> dict[str, Any]:
+    """Write the three refined sections of a backlog, ready or blocked T-lite /
+    T-full ticket. Any refusal leaves the file untouched."""
+    tester = (tester or "").strip()
+    analyst = "lead" if analyst is None else analyst.strip()
+    if not tester or not analyst:
+        raise BoardError("refine needs --tester <agent id> (and a non-empty --analyst, if given)")
+    if tester.casefold() == analyst.casefold():
+        raise BoardError(f"analyst and tester are both '{tester}': the author cannot check himself")
+    path = _need(vault, ticket_id)
+    new = _refinement_sections(ticket_id, text)
+    counts = rf.counts(new)
+
+    def gate(parsed: dict[str, Any]) -> None:
+        fm = _fm(parsed)
+        if fm.get("status") not in _REFINABLE_STATUSES:
+            raise BoardError(f"{ticket_id} is '{fm.get('status')}': refine takes a ticket in "
+                             f"{', '.join(_REFINABLE_STATUSES)}")
+        if fm.get("level") not in _REFINED_LEVELS:
+            raise BoardError(f"{ticket_id} has level {fm.get('level') or 'none'}: refine takes "
+                             f"{' or '.join(_REFINED_LEVELS)} (mb board edit {ticket_id} --level ...)")
+
+    def rewrite(note: str, parsed: dict[str, Any]) -> str:
+        previous = tk.SECTION_GOAL
+        for name in rf.SECTIONS:
+            note = tk.put_section(note, name, new[name], after=previous)
+            previous = name
+        return note
+
+    def feed(parsed: dict[str, Any]) -> str:
+        old = parsed["sections"]
+        draft = old[tk.SECTION_CRITERIA]
+        if draft == new[tk.SECTION_CRITERIA]:
+            criteria = "criteria unchanged"
+        else:
+            kept = " | ".join(ln.strip() for ln in draft.splitlines() if ln.strip())
+            criteria = f"replaced draft criteria: {kept}" if kept else "there were no draft criteria"
+        replaced = [criteria]
+        for name, label, dropped, where in (
+                (tk.SECTION_REQUIREMENTS, "requirements", rf.dropped_lines, 0),
+                (tk.SECTION_SCENARIOS, "scenarios", rf.dropped_scenarios, 2)):
+            if old[name]:                         # nothing to say about an empty one
+                lost = " | ".join(dropped(old[name], new[name]))
+                replaced.insert(where, f"replaced {label}: {lost}" if lost else f"{label} unchanged")
+        summary = ", ".join(f"{name} {n}" for name, n in counts.items())
+        return f"refined: analyst {analyst}, tester {tester}; {summary}; {'; '.join(replaced)}"
+
+    tk.update_ticket(path, check=gate, rewrite=rewrite, feed=feed, by=by, verbatim=True)
+    return {"id": ticket_id, "analyst": analyst, "tester": tester, "counts": counts,
+            "path": str(path)}
 
 
 def assign(vault: Path, ticket_id: str, assignee: str | None = None,
@@ -403,10 +520,10 @@ def accept(vault: Path, cfg_get: Any, ticket_id: str, verdict: str,
     return {"id": ticket_id, "from": status, "to": "done"}
 
 
-EDITABLE_FM = ("priority", "kind")
-_CHOICES = {"priority": tk.PRIORITIES, "kind": tk.KINDS}
+EDITABLE_FM = ("priority", "kind", "level")
+_CHOICES = {"priority": tk.PRIORITIES, "kind": tk.KINDS, "level": tk.LEVELS}
 _LOCKED = ("id", "status", "project")
-_TEXT_KEYS = ("goal", "verdict", "title", "criteria", "add_criteria", "parent")
+_TEXT_KEYS = ("goal", "verdict", "title", "criteria", "add_criteria", "parent", "level_reason")
 _LIST_KEYS = ("blocked_by", "remove_blocked_by", "owns", "remove_owns")
 
 
@@ -436,6 +553,8 @@ def edit(vault: Path, ticket_id: str, changes: dict[str, Any], by: str | None = 
     for key, allowed in _CHOICES.items():
         if key in changes and changes[key] not in allowed:
             raise BoardError(f"{key} '{changes[key]}' is not one of: {', '.join(allowed)}")
+    level, reason = changes.get("level"), changes.get("level_reason")
+    tk.check_level(level, reason)
     path = _need(vault, ticket_id)
 
     def prospective(parsed: dict[str, Any]) -> dict[str, Any]:
@@ -506,7 +625,9 @@ def edit(vault: Path, ticket_id: str, changes: dict[str, Any], by: str | None = 
                           text, count=1, flags=re.M)
         return text
 
-    labels = ", ".join(sorted(changes))
-    result = tk.update_ticket(path, fields=fields, check=gate, rewrite=rewrite, by=by,
-                              feed=f"edited: {labels} by {by or 'lead'}")
-    return {"id": ticket_id, "edited": sorted(changes), "path": str(result["path"])}
+    edited = sorted(k for k in changes if k != "level_reason")
+    line = f"edited: {', '.join(edited)} by {by or 'lead'}"
+    if level:
+        line += f"; level {level}" + (f": {reason}" if (reason or "").strip() else "")
+    result = tk.update_ticket(path, fields=fields, check=gate, rewrite=rewrite, by=by, feed=line)
+    return {"id": ticket_id, "edited": edited, "path": str(result["path"])}

@@ -38,6 +38,7 @@ validated Config load path]]).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2]
@@ -64,9 +65,17 @@ CHAINS: dict[str, dict] = {
         "title": "development / code fix",
         "entry": "phase-SB-step-back.md",
         "steps": ["SB Step-Back", "0 Approach", "1 Investigation", "1.5 Grill",
-                  "2 Planning", "3 Implementation", "4 Review", "5 Verify",
-                  "6 Commit", "7 Docs + Self-learn"],
-        "note": "skipping a phase is legal (a small edit), but it is recorded [➖] with a reason",
+                  "2 Planning", "2.5 Refinement", "3 Implementation",
+                  "4 Review", "5 Verify", "6 Commit", "7 Docs + Self-learn"],
+        "note": "a skipped phase is recorded [➖] with a reason; 2.5 is skipped only "
+                "at level T0/check; a refined ready ticket enters at phase 3",
+    },
+    "plan": {
+        "title": "planning / refining tickets",
+        "entry": "phase-SB-step-back.md",
+        "steps": ["SB Step-Back", "1 Investigation", "1.5 Grill", "2 Planning",
+                  "2.5 Refinement"],
+        "note": "ends with tickets in ready, no code; a ready ticket then enters dev at phase 3",
     },
     "research": {
         "title": "research / investigation",
@@ -121,8 +130,14 @@ def phase_file(name: str) -> Path | None:
     return p if p.is_file() else None
 
 
+#: A phase file is `phase-<id>-<name>.md`; the id is `SB`, `2` or `2-5`.
+_PHASE_FILE = re.compile(r"phase-(SB|\d+(?:-\d+)?)-")
+
+
 def resolve_phase(phase_id: str) -> Path | None:
     """`5` -> phase-5-verify.md, `SB` -> phase-SB-step-back.md, `1.5` -> 1-5.
+
+    The id must match whole: `1` is not `1.5`, whatever the files sort like.
 
     Preamble §7 tells every subagent that `mb route` gives the path to phase 5.
     It gave the chain's ENTRY phase only, so the instruction was false — and a
@@ -132,8 +147,8 @@ def resolve_phase(phase_id: str) -> Path | None:
         return None
     pid = phase_id.strip().replace(".", "-").upper()
     for p in sorted(WORKFLOW.glob("phase-*.md")):
-        stem = p.stem[len("phase-"):]
-        if stem.upper() == pid or stem.upper().startswith(pid + "-"):
+        match = _PHASE_FILE.match(p.name)
+        if match and match.group(1).upper() == pid:
             return p
     return None
 

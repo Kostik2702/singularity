@@ -128,12 +128,12 @@ The units differ and cannot be added. The executor's output is output tokens per
 
 ### 2.1 What it does
 
-1. **A test plan from the criteria and the specification.** Every case traces to a criterion (`docs/process.md:14`, `:74`). Real independence from the implementation exists only for a plan made before the code (pre-code plan, §9.2). In T1 the brief already carries the diff, so "plan before reading the code" is a discipline, not a verifiable fact [C Q4 item 8].
+1. **A test plan from the criteria and the specification.** Every case traces to a criterion (`docs/process.md:14`, `:74`). Real independence from the implementation exists only for a plan made before the code (pre-code plan, §9.2 — superseded there on 2026-12-24). In T1 the brief already carries the diff, so "plan before reading the code" is a discipline, not a verifiable fact [C Q4 item 8].
 2. **Tests above the unit level** — in its own copy. Those in `tests/**` are carried over in a single step at the end (§4.5) if the check ticket has `owns` [C Q2].
 3. **Scenarios + and −** on the real flow: browser, `?storage=session`, the window self-check. Only this caught SSD-21, 90, 127, 78, 81 [T §3.4].
 4. **Re-verification of the coder's claims** (§4.1).
 5. **Plants only in its own copy** (§4.3).
-6. **Audit of the unit tests:** once per stage (`docs/process.md:77`), plus targeted on T-full over the changed test files (§4.4). The hardenings SSD-72, 92, 119 grew out of the stage audits [K §4], [C K4].
+6. **Audit of the unit tests:** once per stage (`docs/process.md:77`), plus targeted on T-full over the changed test files (§4.4). The "T-full only" part is superseded by the owner's decision of 2026-12-24: on T-lite and T-full the tester checks every test the coder added or changed for being fitted to the code (`tester.md` Step 3). The hardenings SSD-72, 92, 119 grew out of the stage audits [K §4], [C K4].
 7. **Affected-areas analysis** for decisions on expensive runs — with a record (§5).
 8. **Defects are ticket candidates.** The witness test stays in the copy and in the report (§4.5).
 9. **`НЕ ПРОВЕРЕНО`** (NOT VERIFIED) for platforms, GUI and manual steps [K §6].
@@ -169,6 +169,8 @@ On T0 the lead checks as now: with their own run and their own numbers (`team-le
 
 ### 2.5 Check levels
 
+> Superseded by the owner's decision of 2026-12-24 (`2026-12-24-refinement-phase-design.md`) in part: the level is written in the ticket's frontmatter, there is a fourth value `check`, and every T-lite / T-full ticket is refined before code (phase 2.5).
+
 The lead picks the level in the brief from explicit signs. The T-full signs outrank the T-lite signs.
 
 | | **T0 — no tester** | **T-lite** | **T-full** |
@@ -177,7 +179,7 @@ The lead picks the level in the brief from explicit signs. The T-full signs outr
 | Tester | none; the lead checks themselves, documents — the validator | scenarios + and − for every criterion, re-verification of the coder's claims, "red before the fix" | everything from T-lite + plants from the P4 table + an exploratory charter + a targeted audit + repeats for races |
 | Plants | — | 0–3: on the numbers and branches of the criterion | from the P4 table (§4.3) |
 | Suites | — | cheap suites in full (§5.1) | cheap in full + expensive by the §5.3 decision |
-| Unit-test audit | per stage | per stage | per stage + the ticket's changed test files |
+| Unit-test audit | per stage | per stage + the coder's added and changed tests (2026-12-24) | per stage + the coder's added and changed tests + the 13 items of §4.4 |
 | Opus review | — | — | in parallel, independent |
 | effort / call budget | — | medium / ≤ 40 | high / ≤ 60, then handoff |
 | Lead after the tester | — | §2.4 items 1–2 | §2.4 items 1–3 |
@@ -297,7 +299,9 @@ A table: claim → how re-verified → whether it matched.
 - **P8. Portions.** No more than 7 e2e plants in one background command, a separate tmp for each acceptance [T §2.9, §5.3].
 - **P9. Total** "caught N of M"; for each green one — "add a test" or "accept with a note + a P3 ticket" (SSD-109 → 141) [T §3.7].
 
-### 4.4 Audit of the unit tests (once per stage + targeted on T-full)
+### 4.4 Audit of the unit tests (once per stage; the coder's tests on every check; the 13 items on T-full)
+
+The earlier scope (targeted on T-full only) is superseded by the owner's decision of 2026-12-24: the coder keeps the unit tests, the tester does not trust them either. On T-lite and T-full it derives each expected value itself, verifies changed and deleted assertions against the base and runs a plant on the coder's tests alone (`tester.md` Step 3). The list below is the wider sweep of T-full and of the stage audit.
 
 For each item: "found (`file:line`)" or "not found + a control".
 
@@ -410,7 +414,7 @@ Besides the environment, the brief contains: the criteria and the specification 
 2. Trace: `| Criterion | Cases | File:line (copy) | Level | Result (EXIT) |` — no empty rows.
 3. Scenarios + / − / exploration per the §3.2 template.
 4. The coder's claims.
-5. Audit — T-full and the stage audit only.
+5. Audit — always the check of the coder's tests; the 13 items on T-full and the stage audit (2026-12-24, replaces "T-full and the stage audit only").
 6. Plants (`Подсадки`): `| id | File:line | Action | Target | Applied | Result | EXIT |`, "caught N of M", equivalent mutants. The "Applied" column holds the library's applied-check result (`plant_swap` returned 0).
 7. Commands: EXIT, duration, validity (§7.2), failure lines for "red before the fix".
 8. Candidate defects: steps, expectation and fact, level, class (`S1`–`S4` or `Q`, §6.3), the signs behind it, the path to the witness test in the copy.
@@ -502,6 +506,8 @@ By the level from §2.5. In addition:
 - review and spike — without a tester.
 
 ### 9.2 The flow
+
+> Superseded by the owner's decision of 2026-12-24 (`2026-12-24-refinement-phase-design.md`): the optional pre-code plan below is replaced by phase 2.5, obligatory for every T-lite / T-full ticket; the coder sees the ticket's scenarios.
 
 ```
 ready ─► coder (code + unit) ─► report            [coder's ticket: in-progress]
@@ -677,7 +683,7 @@ Owner, 2026-12-07: all Q1–Q17 accepted as the lead recommended.
 | Q4 | The lead's own plant on T-full (the remainder of the contradiction "the lead does not write tests") | (a) one plant through the tester's script; (b) the lead only re-runs; (c) the lead's full check on every Nth ticket | (a) | (a) |
 | Q5 | The coder's ticket in-progress until the tester's verdict: 2 WIP slots per feature | (a) yes, WIP 4 as is; (b) yes + raise WIP; (c) review, the area is held by the rule | (a) | (a) |
 | Q6 | The witness test of a defect | (a) in the copy and in the report until the bug ticket; (b) straight into the tree with `test.fail` | (a) | (a) |
-| Q7 | Audit of the unit tests | (a) on every ticket; (b) once per stage (`process.md:77`) + targeted on T-full | (b) | (b) |
+| Q7 | Audit of the unit tests | (a) on every ticket; (b) once per stage (`process.md:77`) + targeted on T-full | (b) |(b); superseded by the owner's decision of 2026-12-24: the coder's added and changed tests are checked on every T-lite and T-full ticket; the stage audit and the 13 items on T-full stay |
 | Q8 | effort | (a) medium everywhere; (b) medium T-lite, high T-full; (c) high everywhere | (b), high is tested in the pilot | (b), high is tested in the pilot; confirmed after the pilot, 2026-12-08 (§8) |
 | Q9 | The code graph (`code_graph_enabled`, global) | (a) enable; (b) do not enable: e2e are not linked to `src`, depcruise and the map suffice | (b) until the pilot; revisit if M5 shows misses | (b) until the pilot; revisit if M5 shows misses |
 | Q10 | The model for T-full | (a) sonnet + reviewer opus in parallel; (b) opus | (a) | (a); changed after the pilot, 2026-12-08: (b) opus · high (§8) |
@@ -685,7 +691,7 @@ Owner, 2026-12-07: all Q1–Q17 accepted as the lead recommended.
 | Q12 | A mechanical ban on `src/**` | (a) an agent rule; (b) a hook on Edit/Write outside `owns` | (a); (b) — at the first violation | (a); (b) — at the first violation |
 | Q13 | The pilot's ticket source | the next sys-design-app epic / engine tickets / a mix | the next sys-design-app epic | the next sys-design-app epic |
 | Q14 | Shadow mode | (a) 2–3 T-full tickets; (b) without it | (a), if the budget allows | (a), if the budget allows |
-| Q15 | The pre-code plan: show it to the coder? | (a) in full; (b) only the observable criteria; (c) do not do the pre-code plan | (b) on T-full | (b) on T-full |
+| Q15 | The pre-code plan: show it to the coder? | (a) in full; (b) only the observable criteria; (c) do not do the pre-code plan | (b) on T-full | (b) on T-full. Superseded by the owner's decision of 2026-12-24 (`2026-12-24-refinement-phase-design.md`): the coder sees the ticket's scenarios and writes no tests for them; the tester's extra cases, plants and charter stay hidden |
 | Q16 | Windows/Linux | (a) a CI matrix of `cargo test` and e2e (SSD-163) as a condition of T-full; (b) your machine for manual steps; (c) `НЕ ПРОВЕРЕНО` | raise SSD-163; until then — (c) | raise SSD-163; until then — (c) |
 | Q17 | The agent is general or per-project; who commits the tests; the owner's defect channel | general + project data in `test-plan.md` / per project; commit — lead / tester; the owner's defect → a bug ticket → a tester scenario | general; commit — lead; a bug ticket with reproduction by the tester | general; commit — lead; a bug ticket with reproduction by the tester |
 

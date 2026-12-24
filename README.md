@@ -581,7 +581,7 @@ This binds the selected vault in `~/.singularity.json`, creates the standard fol
 Work is tracked as tickets on a kanban board that the lead session runs and executors work from:
 
 ```bash
-mb note new ticket "<title>" --project X --kind task --owns <path> --goal "..." --criteria "..."
+mb note new ticket "<title>" --project X --kind task --owns <path> --goal "..." --criteria "..." --level T-lite
 mb board                         # columns
 mb board next                    # ready tickets with closed blockers
 mb board start ID [ID ...]       # backlog/ready -> in-progress in one call (rules enforced)
@@ -589,10 +589,35 @@ mb board assign ID --assignee "coder · sonnet · medium" --agent <agent id>
 mb board note ID "text" --by <agent id>      # executors write to the feed
 mb board accept ID --verdict "<what was run, the numbers>"   # verdict + review -> done
 mb board move ID STATUS          # any other move (back to in-progress, blocked)
+mb board edit ID --level L [--level-reason "why"]            # T0 | T-lite | T-full | check
+mb board refine ID --from FILE --check                       # lint a refinement file, write nothing
+mb board refine ID --from FILE --tester <agent id> [--analyst <agent id>]   # write it into the ticket
 mb board check                   # invariants of the whole board
 ```
 
 Tickets live in `tickets/<project>/` in the vault. The lead session writes tickets and accepts the result; executors do the work (the `team-lead` skill carries the rubric).
+
+**Refinement.** A ticket carries a `level`: `T0` (documents, configs, byte-identical refactors), `check` (a check or tests-only ticket), `T-lite` or `T-full`; `T0` and `check` skip refinement, so their `--level-reason` is mandatory. A `T-lite` or `T-full` ticket is refined before work starts: `mb board refine` takes a file with exactly `## Requirements`, `## Acceptance criteria` and `## Scenarios`, lints the trace between them and writes all three in one update. What a refine replaces (requirement lines, draft criteria, scenario blocks) is kept verbatim in the feed; the analyst (default `lead`) and the tester must differ, letter case aside; the ticket must be in backlog, ready or blocked and carry each section heading once.
+
+```
+## Requirements
+- G-1 [closed: evidence|lead|owner] question -> decision (reason)     # or: Gaps: none - <what was tried>
+- FR-1 The system ...
+- NFR-1 ... (a number or a named check)                              # or: NFR: none - <reason>
+## Acceptance criteria
+- [ ] AC-1 (FR-1, NFR-1) observable result                           # every FR and NFR is named
+- [ ] DoD: tests EXIT 0, docs updated
+## Scenarios
+@S-1 @positive @FR-1                                                 # one @S-n, one type, >=1 requirement
+Scenario: title
+  Given ...
+  When ...
+  Then ...
+```
+
+Every FR needs a scenario, and each type (`@positive`, `@negative`, `@edge`, `@risk`) is either present or waived with `No @risk: <reason>`; a reason has at least three words. The lint checks the form of the trace only, not whether the requirements are right.
+
+For `feature`, `task`, `bug` and `chore` tickets, `backlog -> ready` and `ready -> in-progress` are refused with `not_refined` while the level is not chosen or a `T-lite` / `T-full` ticket does not pass the lint; returns from review or blocked are not gated, and `mb board check` reports it for `ready` tickets. A ticket created before levels existed has no `level` key and is exempt until one is set. `--force-reason` bypasses the gate; the feed line of a forced move names what was bypassed.
 
 ### Skills — say the trigger word in any session
 

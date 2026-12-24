@@ -11,6 +11,10 @@ touches only the paths it is given):
     TicketError                         raised for every refusal (message is user-facing)
     KINDS, STATUSES, PRIORITIES         allowed values; first-listed default is DEFAULT_*
     SECTION_GOAL / _CRITERIA / _FEED / _VERDICT   body section names (## headings)
+    SECTION_REQUIREMENTS / _SCENARIOS   the two a ticket gets only when refined
+    LEVELS                              allowed `level` values (how much refinement)
+    check_level(level, reason)          refuses a bad level, or T0 / check without
+                                        a reason
 
     prefix_for(registry, project)       -> str | None   the project's ticket prefix
     require_prefix(registry, project)   -> str          same, TicketError when absent
@@ -25,15 +29,21 @@ touches only the paths it is given):
                                         locked read-modify-write of ONE ticket: sets
                                         frontmatter keys, appends a dated line to ## Feed,
                                         refreshes `updated`; other sections stay byte-identical
-    replace_section(text, name, body)   -> str          swap one "## name" body, the rest untouched
+    replace_section(text, name, body)   -> str          swap one "## name" body, the rest untouched;
+                                        a heading found twice is refused
+    put_section(text, name, body, after=)  -> str       replace_section, inserting a missing
+                                        section right after the `after` one
     create_ticket(vault, registry, project, title, ...) -> Path
                                         the whole creation under the per-project lock:
                                         validate, allocate the ID, render, write
 
 `parse_ticket` returns `frontmatter` with plain Python values (dates as
 `YYYY-MM-DD` strings, lists as lists, absent `parent`/`assignee`/`agent` as
-None) and `sections` as {section name: stripped text}, always holding all four
-section names. `render_ticket` then `parse_ticket` is lossless for every field.
+None) and `sections` as {section name: stripped text}, always holding all six
+section names ("" for a section the note does not have). `level` is the one key
+whose absence means something: a ticket without it predates refinement, `null`
+is a ticket whose level is still to be chosen. `render_ticket` then
+`parse_ticket` is lossless for every field.
 """
 from __future__ import annotations
 
@@ -57,12 +67,19 @@ PRIORITIES = ("P0", "P1", "P2", "P3")
 DEFAULT_KIND = "task"
 DEFAULT_STATUS = "backlog"
 DEFAULT_PRIORITY = "P2"
+LEVELS = ("T0", "T-lite", "T-full", "check")
 
 SECTION_GOAL = "Goal"
+SECTION_REQUIREMENTS = "Requirements"
 SECTION_CRITERIA = "Acceptance criteria"
+SECTION_SCENARIOS = "Scenarios"
 SECTION_FEED = "Feed"
 SECTION_VERDICT = "Verdict"
-SECTIONS = (SECTION_GOAL, SECTION_CRITERIA, SECTION_FEED, SECTION_VERDICT)
+# every section a ticket can have, in the note's order; a new note gets the four
+# that are not _REFINED_ONLY
+SECTIONS = (SECTION_GOAL, SECTION_REQUIREMENTS, SECTION_CRITERIA, SECTION_SCENARIOS,
+            SECTION_FEED, SECTION_VERDICT)
+_REFINED_ONLY = (SECTION_REQUIREMENTS, SECTION_SCENARIOS)
 
 PREFIX_RE = re.compile(r"^[A-Z]{2,6}$")
 _ID_RE = re.compile(r"^([A-Z]{2,6})-(\d+)$")
@@ -124,6 +141,17 @@ def _check_choice(name: str, value: str, allowed: tuple[str, ...]) -> None:
         raise TicketError(f"{name} '{value}' is not one of: {', '.join(allowed)}")
 
 
+def check_level(level: str | None, reason: str | None) -> None:
+    """A level being SET (at creation or by edit), with its optional reason."""
+    if level is None:
+        if reason is not None:
+            raise TicketError("--level-reason goes with --level")
+        return
+    _check_choice("level", level, LEVELS)
+    if level in ("T0", "check") and not (reason or "").strip():
+        raise TicketError(f"level {level} skips refinement: say why with --level-reason")
+
+
 def _check_ids(name: str, values: list[str]) -> None:
     for v in values:
         if not _ID_RE.match(v):
@@ -144,7 +172,8 @@ def render_ticket(*, id: str, title: str, project: str, kind: str = DEFAULT_KIND
                   owns: list[str] | None = None, contracts: list[str] | None = None,
                   assignee: str | None = None, agent: str | None = None,
                   created: str | None = None, updated: str | None = None,
-                  goal: str = "", criteria: str = "") -> str:
+                  goal: str = "", criteria: str = "", level: str | None = None,
+                  feed: str = "") -> str:
     """The full note text. Values are validated here, so no invalid ticket is
     ever rendered. Frontmatter strings are JSON-quoted (valid YAML)."""
     if not _ID_RE.match(id):
@@ -152,6 +181,8 @@ def render_ticket(*, id: str, title: str, project: str, kind: str = DEFAULT_KIND
     _check_choice("kind", kind, KINDS)
     _check_choice("status", status, STATUSES)
     _check_choice("priority", priority, PRIORITIES)
+    if level is not None:
+        _check_choice("level", level, LEVELS)
     blocked_by, owns, contracts = list(blocked_by or []), list(owns or []), list(contracts or [])
     _check_ids("blocked_by", blocked_by)
     if parent is not None:
@@ -169,6 +200,7 @@ def render_ticket(*, id: str, title: str, project: str, kind: str = DEFAULT_KIND
         f"kind: {kind}",
         f"status: {status}",
         f"priority: {priority}",
+        f"level: {level or 'null'}",
         f"parent: {_scalar(parent)}",
         f"blocked_by: {_flow(blocked_by)}",
         f"owns: {_flow(owns)}",
@@ -182,9 +214,9 @@ def render_ticket(*, id: str, title: str, project: str, kind: str = DEFAULT_KIND
         f"# {id} {title}",
         "",
     ]
-    parts = {SECTION_GOAL: goal, SECTION_CRITERIA: criteria, SECTION_FEED: "", SECTION_VERDICT: ""}
+    parts = {SECTION_GOAL: goal, SECTION_CRITERIA: criteria, SECTION_FEED: feed, SECTION_VERDICT: ""}
     body: list[str] = []
-    for name in SECTIONS:
+    for name in (s for s in SECTIONS if s not in _REFINED_ONLY):
         text = parts[name].strip()
         body += [f"## {name}", "", *([text, ""] if text else [""])]
     return "\n".join(head + body)
@@ -271,12 +303,16 @@ def create_ticket(vault: Path, registry: dict[str, Any] | None, project: str | N
                   priority: str = DEFAULT_PRIORITY, parent: str | None = None,
                   blocked_by: list[str] | None = None, owns: list[str] | None = None,
                   contracts: list[str] | None = None, assignee: str | None = None,
-                  agent: str | None = None, goal: str = "", criteria: str = "") -> Path:
+                  agent: str | None = None, goal: str = "", criteria: str = "",
+                  level: str | None = None, level_reason: str | None = None) -> Path:
     """Validate, allocate the next ID under the per-project lock, write. Returns
     the new path. Every refusal (no project, no prefix, bad value, unusable
     title) is a TicketError raised BEFORE anything is written."""
     prefix = require_prefix(registry, project)
     assert project is not None
+    check_level(level, level_reason)
+    why = " ".join((level_reason or "").split())
+    feed = f"- {datetime.now().strftime('%Y-%m-%d %H:%M')} lead: level {level}: {why}" if why else ""
     slug = capture.safe_stem(title)
     if not slug:
         raise TicketError(f"{title!r} leaves nothing usable as a filename")
@@ -293,7 +329,8 @@ def create_ticket(vault: Path, registry: dict[str, Any] | None, project: str | N
         text = render_ticket(id=tid, title=title, project=project, kind=kind,
                              status=status, priority=priority, parent=parent,
                              blocked_by=blocked_by, owns=owns, contracts=contracts,
-                             assignee=assignee, agent=agent, goal=goal, criteria=criteria)
+                             assignee=assignee, agent=agent, goal=goal, criteria=criteria,
+                             level=level, feed=feed)
         path = ticket_dir(vault, project) / f"{tid} - {slug}.md"
         write_ticket(path, text)
         return path
@@ -364,7 +401,7 @@ def _fm_value(key: str, value: Any) -> str:
     if key in ("created", "updated") and value is not None:
         return str(value)
     if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]+", value) and key in (
-            "status", "priority", "kind", "id", "project"):
+            "status", "priority", "kind", "id", "project", "level"):
         return value
     return _scalar(value)
 
@@ -397,9 +434,13 @@ def _append_feed(text: str, line: str) -> str:
 
 def replace_section(text: str, name: str, body: str) -> str:
     """Replace the body of the `## name` section; every other byte is kept."""
-    m = re.search(rf"^## {re.escape(name)}[ \t]*$", text, re.M)
-    if not m:
+    found = list(re.finditer(rf"^## {re.escape(name)}[ \t]*$", text, re.M))
+    if not found:
         raise TicketError(f"ticket has no '## {name}' section")
+    if len(found) > 1:                      # one body would be lost or left behind
+        raise TicketError(f"ticket has {len(found)} '## {name}' headings: merge them into "
+                          "one by hand, then repeat")
+    m = found[0]
     nxt = re.search(r"^## ", text[m.end():], re.M)
     stop = m.end() + nxt.start() if nxt else len(text)
     body = body.strip()
@@ -407,13 +448,29 @@ def replace_section(text: str, name: str, body: str) -> str:
     return text[:m.end()] + middle + text[stop:]
 
 
+def put_section(text: str, name: str, body: str, *, after: str) -> str:
+    """`replace_section`, first inserting an empty `## name` right after the
+    `## after` section when the note has none."""
+    if not re.search(rf"^## {re.escape(name)}[ \t]*$", text, re.M):
+        m = re.search(rf"^## {re.escape(after)}[ \t]*$", text, re.M)
+        if not m:
+            raise TicketError(f"ticket has no '## {after}' section")
+        nxt = re.search(r"^## ", text[m.end():], re.M)
+        stop = m.end() + nxt.start() if nxt else len(text)
+        text = text[:stop].rstrip("\n") + f"\n\n## {name}\n\n" + text[stop:]
+    return replace_section(text, name, body)
+
+
 def update_ticket(path: Path, *, fields: Any = None,
                   feed: Any = None, by: str | None = None,
-                  check: Any = None, rewrite: Any = None) -> dict[str, Any]:
+                  check: Any = None, rewrite: Any = None,
+                  verbatim: bool = False) -> dict[str, Any]:
     """Locked, atomic read-modify-write of one ticket; returns `parse_ticket`
     of the result. `fields` (dict, or a callable of the parsed ticket returning one) replaces
     or adds frontmatter keys; `feed` (str or callable of the parsed ticket) appends
     `- YYYY-MM-DD HH:MM <by>: <feed>` to `## Feed`; `updated` is refreshed.
+    The line's runs of whitespace are collapsed; `verbatim` keeps them (it only
+    joins line breaks), for a line that quotes what was replaced.
     `rewrite(text, parsed)` returns the new full text (section and heading edits,
     applied after the frontmatter keys, before the feed line).
     `check(parsed)` runs under the lock on the CURRENT content and may raise
@@ -435,7 +492,7 @@ def update_ticket(path: Path, *, fields: Any = None,
             text = rewrite(text, parsed)
         feed = feed(parsed) if callable(feed) else feed
         if feed:
-            one = " ".join(feed.split())
+            one = " ".join(feed.splitlines() if verbatim else feed.split())
             text = _append_feed(text, f"- {now.strftime('%Y-%m-%d %H:%M')} {by or 'lead'}: {one}")
         tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         try:

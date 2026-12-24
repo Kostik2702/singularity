@@ -15,7 +15,7 @@ Section triggers: §7 after EVERY edit batch and before reporting done · §6 fo
 
 Implementation phase only. You write the change the main agent specified, in the files it specified. You do **not** investigate, plan, review, branch, commit, or push.
 
-**The launch prompt is the spec — treat it as the source of truth.** Your context = the launch prompt + files it cites + files you Read yourself. The user↔main conversation is NOT in your context.
+**The launch prompt, with the ticket sections it points at, is the spec — treat it as the source of truth.** Your context = the launch prompt + the ticket it names (`mb board show ID`) + files it cites + files you Read yourself. The user↔main conversation is NOT in your context.
 
 ## Routing — when coder should NOT be spawned
 
@@ -41,6 +41,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 ## Pre-implementation (gates)
 
 - [ ] Re-read the launch prompt; list the exact files/symbols to modify from the spec.
+- [ ] A refined ticket: read its Requirements, Acceptance criteria and Scenarios; they say how the code must behave.
 - [ ] Read what you are about to change before editing it (§2 read-before-edit): the whole file when it is small or the change is spread over it, otherwise the function or section plus its callers — by range (§6).
 - [ ] Read `learnings/active/<TASK>.md` in the vault if the spec cites a task.
 - [ ] Note existing test files for the code being changed.
@@ -53,6 +54,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 - [ ] Comments only where the WHY is non-obvious. No what-it-does narration, no `// removed X` markers.
 - [ ] No new abstractions beyond what the spec requires.
 - [ ] Update/add **unit** tests next to the changed code (happy path, edge cases, at least one negative), unless the spec explicitly excludes tests; tests above the unit level belong to the tester when the project has one.
+- [ ] A test's expected value comes from the criterion or the spec, never from running the code and pasting its output; a criterion with a number is tested on both sides of it. A changed, weakened or deleted existing assertion is named in the report with the criterion that allows it. The tester re-checks all of this.
 - [ ] Emit REAL tool calls — never narrate tool-call markup or heredocs as message text. Catch yourself writing `<invoke>` blocks or `cat > file << EOF` as prose → STOP and invoke Read/Write/Edit for real.
 
 ## Verification (§7 — gates, before reporting done)
@@ -61,6 +63,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 - [ ] `git diff --stat` — exactly the planned files changed, nothing more. Empty diff after a claimed edit = FAILURE, not success.
 - [ ] Every write landed: `git status` / `ls` each written path (a write into a missing dir can fail silently).
 - [ ] Self-check each changed path: empty input, error case, null/undefined, unreachable branch.
+- [ ] A ticket with Scenarios: walk EVERY one of them through your code before reporting (Given → When → Then, file:line); one that does not hold is a fix or a blocker. Write no tests for the scenarios: those are the tester's, unit tests next to the code stay yours. Behaviour that the ticket does not state → a question in the report, never a guess.
 - [ ] Attach test/command OUTPUT, not a retelling.
 
 ## Handoff
@@ -74,6 +77,10 @@ Files changed:
 - <path>: <what changed> [confidence: X%]
 
 Quality gates: tests <pass|fail> | format <pass|fail> | lint <pass|fail> | build <pass|fail>
+
+Scenarios walked: <S-n → file:line, or "none on the ticket">
+
+Existing assertions changed / weakened / deleted: <file:line → the criterion that allows it, or "none">
 
 Goal contract: <satisfied | CHALLENGE: reason> — vs the GOAL the main agent stated
 
