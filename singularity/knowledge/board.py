@@ -28,7 +28,7 @@ Public API:
     columns(tickets)                       -> {status: [ticket, ...]} for every status
     next_ready(tickets)                    -> ready tickets with all blockers done, best first
     criteria_filled(text)                  -> bool
-    owns_collide(a, b)                     -> bool
+    owns_collide(a, b)                     -> [(x, y)]  overlapping entry pairs, as written
     wip_limit(cfg_get, project)            -> int
     check_move(tickets, ticket, target, limit)     -> [Violation]
     check_all(tickets, limit_for)          -> [dict]   invariants over the whole board
@@ -45,6 +45,15 @@ Public API:
     refine(vault, ticket_id, text, tester, analyst=None, by=None) -> dict
         write Requirements, Acceptance criteria and Scenarios from the file in one
         locked update; what it replaces in the three goes to the Feed line.
+
+Two `owns` entries overlap when some path fits both. A path fits an entry when
+it equals it, lies inside it as a directory (entries without a mask only), or
+matches it as a mask: `*` and `**` take any characters, `/` included, `**/` is
+zero or more directories, `{a,b}` is either variant (`{a}`, unclosed and nested
+braces, `?` and `[` are ordinary characters). Against a mask, an entry without
+one is a file when its last segment has a dot and no trailing `/`, unless the
+mask's constant start (before the first `*`) lies inside it; otherwise it is a
+directory.
 
 The gate applies to the kinds of OWNS_KINDS and only to a ticket whose
 frontmatter HAS `level`: one created before refinement has none and stays exempt
@@ -153,15 +162,96 @@ def _norm_path(p: str) -> str:
     return p.rstrip("/")
 
 
+def _expand_braces(entry: str) -> list[str]:
+    """The variants of `{a,b}` groups; a group that is unclosed, nested or has no
+    comma stays as ordinary characters."""
+    opened: list[int] = []
+    closed: list[tuple[int, int]] = []
+    for i, ch in enumerate(entry):
+        if ch == "{":
+            opened.append(i)
+        elif ch == "}" and opened:
+            closed.append((opened.pop(), i))
+    variants, done = [""], 0
+    for start, end in sorted(closed):
+        body = entry[start + 1:end]
+        nested = any(s < start and end < e for s, e in closed)
+        if nested or "," not in body or "{" in body or "}" in body:
+            continue
+        variants = [v + entry[done:start] + alt for v in variants for alt in body.split(",")]
+        done = end + 1
+    return [v + entry[done:] for v in variants]
+
+
+def _pattern_steps(pattern: str) -> list[list[tuple[str | None, int]]]:
+    """A mask as an automaton: state -> [(label, next)]; label None consumes
+    nothing, "" consumes any character. The last state accepts."""
+    steps: list[list[tuple[str | None, int]]] = [[]]
+    i = 0
+    while i < len(pattern):
+        here = len(steps) - 1
+        if pattern.startswith("**/", i):      # nothing, or anything up to a `/`
+            inner, after = here + 1, here + 2
+            steps[here] += [(None, after), (None, inner)]
+            steps += [[("", inner), ("/", after)], []]
+            i += 3
+            continue
+        if pattern[i] == "*":
+            steps[here] += [(None, here + 1), ("", here)]
+        else:
+            steps[here].append((pattern[i], here + 1))
+        steps.append([])
+        i += 1
+    return steps
+
+
+def _patterns_meet(a: str, b: str) -> bool:
+    """True when some string matches both masks. Each pair of positions is
+    visited once, so many stars cost len(a) * len(b), not exponential time."""
+    sa, sb = _pattern_steps(a), _pattern_steps(b)
+    goal = (len(sa) - 1, len(sb) - 1)
+    seen = {(0, 0)}
+    todo = [(0, 0)]
+    while todo:
+        i, j = todo.pop()
+        if (i, j) == goal:
+            return True
+        found = [(n, j) for label, n in sa[i] if label is None]
+        found += [(i, n) for label, n in sb[j] if label is None]
+        found += [(n, m) for x, n in sa[i] for y, m in sb[j]
+                  if x is not None and y is not None and (not x or not y or x == y)]
+        for state in found:
+            if state not in seen:
+                seen.add(state)
+                todo.append(state)
+    return False
+
+
+def _shapes(entry: str, other: str) -> list[str]:
+    """The masks that cover one brace-free entry when compared with `other`."""
+    path = _norm_path(entry)
+    if "*" in path:
+        return [path]
+    is_file = ("." in path.rsplit("/", 1)[-1]
+               and not entry.strip().replace("\\", "/").endswith("/")
+               and not _norm_path(other).partition("*")[0].startswith(path + "/"))
+    return [path] if is_file else [path, path + "/*"]
+
+
+def _variants_collide(a: str, b: str) -> bool:
+    x, y = _norm_path(a), _norm_path(b)
+    if not x or not y:
+        return False
+    if "*" not in x and "*" not in y:
+        return x == y or x.startswith(y + "/") or y.startswith(x + "/")
+    return any(_patterns_meet(p, q) for p in _shapes(a, b) for q in _shapes(b, a))
+
+
 def owns_collide(a: list[str], b: list[str]) -> list[tuple[str, str]]:
-    """Pairs (x, y) with x from a and y from b that are equal or one is a
-    path-segment prefix of the other (`src/a` and `src/a/b.py`, not `src/ab`)."""
-    hits = []
-    for x in map(_norm_path, a):
-        for y in map(_norm_path, b):
-            if x and y and (x == y or x.startswith(y + "/") or y.startswith(x + "/")):
-                hits.append((x, y))
-    return hits
+    """Pairs (x, y), as written, with x from a and y from b such that some path
+    fits both (the rules are in the module docstring)."""
+    return [(x, y) for x in a for y in b
+            if any(_variants_collide(v, w) for v in _expand_braces(x) for w in _expand_braces(y))]
 
 
 def wip_limit(cfg_get: Any, project: str) -> int:

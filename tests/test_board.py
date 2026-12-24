@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -275,6 +276,78 @@ def test_owns_collide_segment_boundary():
     assert bd.owns_collide(["a/b"], ["a/b/c"]) and bd.owns_collide(["a/b/"], ["./a/b"])
     assert not bd.owns_collide(["a/b"], ["a/bc"])
     assert not bd.owns_collide([], ["a"])
+
+
+def _meets(x, y):
+    """The answer for one pair of entries, the same in both orders."""
+    one, two = bool(bd.owns_collide([x], [y])), bool(bd.owns_collide([y], [x]))
+    assert one == two, (x, y)
+    return one
+
+
+@pytest.mark.parametrize("x, y, expected", [
+    # FR-2: `*` and `**` take any characters, `/` included
+    ("pkg/*.py", "pkg/sub/m.py", True),
+    ("pkg/*.py", "pkg/sub/m.pyc", False),
+    # FR-2: `**/` is zero or more whole directories
+    ("pkg/**/m.py", "pkg/m.py", True),
+    ("pkg/**/m.py", "pkg/q/r/m.py", True),
+    ("pkg/**/m.py", "pkg/xm.py", False),
+    # FR-1: two masks, a common path or none
+    ("a/x*", "a/*y", True),
+    ("a/x*", "a/y*", False),
+    ("a/**/z", "a/b/**", True),
+    ("a/**/z", "b/**", False),
+    # FR-2: braces need a comma, closed and not nested
+    ("d/{p,q}.md", "d/q.md", True),
+    ("d/{p,q}.md", "d/r.md", False),
+    ("d/{p,q}.md", "d/*.txt", False),
+    ("d/{p,}.md", "d/.md", True),
+    ("d/{p}.md", "d/p.md", False),
+    ("d/{p}.md", "d/{p}.md", True),
+    ("d/{p,q.md", "d/p.md", False),
+    ("d/{p,{q,r}}.md", "d/p.md", False),
+    ("d/{p,{q,r}}.md", "d/q.md", False),
+    ("d/?.md", "d/a.md", False),
+    ("d/[a].md", "d/a.md", False),
+    # FR-5: against a mask a dotted name is a file, anything else a directory
+    ("w/*.js", "w/lib", True),
+    ("w/*.js", "w/lib.v2", False),
+    ("w/*.js", "w/lib.v2/", True),
+    ("w/*.js", "w.v2/lib", False),
+    ("w/*.js", "w/main.js", True),
+    # FR-5: the mask's constant start lies inside the entry, so it is a directory
+    (".cfg/sub/*", ".cfg", True),
+    (".cfg/*", ".cfg", True),
+    (".cfg*/k", ".cfg", False),
+    # FR-2: only an entry without a mask is a directory
+    ("w/*-old", "w/x-old/f.ts", False),
+    ("w/*-old", "w/x-old/f", True),           # FR-5: no dot, so f/n-old may fit
+    ("w/*-old/**", "w/x-old/f.ts", True),
+    # FR-3: without masks and braces, the segment-prefix rule; a dot changes nothing
+    ("w/lib.v2", "w/lib.v2/f", True),
+    ("w/lib.v2", "w/lib.v3", False),
+    # FR-5: a trailing backslash is a trailing `/`
+    ("w/*.js", "w\\lib.v2\\", True),
+    # FR-2: two brace groups in one entry
+    ("d/{p,q}/{r,s}.md", "d/q/s.md", True),
+    ("d/{p,q}/{r,s}.md", "d/q/t.md", False),
+])
+def test_owns_collide_masks_and_braces(x, y, expected):
+    assert _meets(x, y) is expected
+
+
+def test_owns_collide_returns_the_entries_as_written():
+    assert bd.owns_collide(["z", r" .\src\{a,b}\** "], ["./src/b/f.ts", "q"]) == [
+        (r" .\src\{a,b}\** ", "./src/b/f.ts")]
+    assert bd.owns_collide(["./a/b/"], ["a/b"]) == [("./a/b/", "a/b")]
+
+
+@pytest.mark.parametrize("tail, expected", [("*a" * 20 + "c", False), ("*a" * 19 + "*b", True)])
+def test_owns_collide_many_stars_stay_fast(tail, expected):
+    started = time.monotonic()
+    assert _meets("s/" + "*a" * 20 + "b", "s/" + tail) is expected
+    assert time.monotonic() - started < 1        # NFR-1
 
 
 # --- create with a body, and `mb board edit` ---------------------------------------------
