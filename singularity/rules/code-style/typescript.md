@@ -126,9 +126,10 @@ Why: in `open(next, false, true)` nobody can tell what `true` means.
 Bad: `open(next, false, true);`. Good: `open(next, { isQuiet: true });`.
 
 ## 8. A yes/no name asks a question
-A boolean variable, parameter or field, and a function that answers yes or no, starts with `is`, `has`, `can` or `should`. A name somebody else chose stays: an HTML attribute (`disabled`, `checked`), a library property, `ok` of a result as in `Response.ok`, a field of a saved file or of a foreign API.
+A boolean variable, parameter or field, and a function that answers yes or no, starts with `is`, `has`, `can` or `should`. A name somebody else chose stays: an HTML attribute (`disabled`, `checked`), a library property, `ok` of a result as in `Response.ok`, a field of a saved file or of a foreign API. An action that also reports whether it worked keeps its verb. A hook asks after `use`: `useIsOpen`.
 Why: `owed` or `kept` reads as a verb in the past tense.
 Bad: `let owed = false;`. Good: `let isSchemaOwed = false;`.
+Bad: `if (hasRemovedContract(id))` for a call that deletes. Good: `if (removeContract(id))`.
 
 ## 9. Names are whole words
 The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. A one-letter name of a library is imported under a word: `import * as zod`.
