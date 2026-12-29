@@ -41,7 +41,9 @@ if (command.type === 'addNode') { send({ type: 'addNode', node }); }
 // Good: common/constants/editor/command.ts, then the code
 export const COMMAND = { addNode: 'addNode', removeNode: 'removeNode' } as const;
 
-if (command.type === COMMAND.addNode) { send({ type: COMMAND.addNode, node }); }
+if (command.type === COMMAND.addNode) {
+  send({ type: COMMAND.addNode, node });
+}
 ```
 
 ## 3. Blank lines between logical parts, braces on every `if`
@@ -69,15 +71,15 @@ Why: the reader has to evaluate a long condition in their head; a name states it
 ```ts
 // Bad
 if (step !== null && merge !== null && step.key === merge.key &&
-    (merge.gesture || now - step.time <= MERGE_WINDOW)) { join(step, change); }
+    (merge.isGesture || now - step.time <= MERGE_WINDOW_MS)) { join(step, change); }
 
 // Good
-function continuesStep(step: Step | null, merge: Merge | null, now: number): boolean {
+function canJoinStep(step: Step | null, merge: Merge | null, now: number): boolean {
   if (step === null || merge === null || step.key !== merge.key) {
     return false;
   }
 
-  return merge.gesture || now - step.time <= MERGE_WINDOW;
+  return merge.isGesture || now - step.time <= MERGE_WINDOW_MS;
 }
 ```
 
@@ -86,18 +88,18 @@ Use `if` with an early `return`, a map of values or a named function.
 Why: the reader cannot tell which `:` answers which `?`.
 ```ts
 // Bad
-return isContract(cmd) ? runContract(cmd) : isLinked(cmd) ? runLinked(cmd) : runSchema(cmd);
+return isContract(command) ? runContract(command) : isLinked(command) ? runLinked(command) : runSchema(command);
 
 // Good
-if (isContract(cmd)) {
-  return runContract(cmd);
+if (isContract(command)) {
+  return runContract(command);
 }
 
-if (isLinked(cmd)) {
-  return runLinked(cmd);
+if (isLinked(command)) {
+  return runLinked(command);
 }
 
-return runSchema(cmd);
+return runSchema(command);
 ```
 
 ## 6. Functions are short and named
@@ -118,33 +120,152 @@ export function createSync(store: Store) {
 }
 ```
 
-## What ESLint checks
-The numbers above are defaults: a project may set its own in its linter. The length limit does not apply to `describe` and `it`; ESLint cannot exempt them by name, so it is off for test files. Record what old code already breaks with `eslint --suppress-rule <rule>`; that list only shrinks. ESLint has no built-in rule for rules 1 and 2 and for the three-part limit: check those by reading.
-```js
-// `stylistic` is imported from @stylistic/eslint-plugin
-const size = (max) => ['error', { max, skipBlankLines: true, skipComments: true }];
-const declarations = ['const', 'let', 'var'];
-const blocks = ['if', 'for', 'while', 'do', 'switch', 'try'];
+## 7. Arguments are named
+No bare `true`, `false` or `undefined` among several arguments. At most three parameters, the context of rule 6 included; beyond that, one object with a named type. A single flag argument is fine: `setOpen(true)`. A function of a library or of the browser is called the way it was written: `classList.toggle('a', true)`.
+Why: in `open(next, false, true)` nobody can tell what `true` means.
+Bad: `open(next, false, true);`. Good: `open(next, { isQuiet: true });`.
 
-export default [
-  {
-    plugins: { '@stylistic': stylistic },
-    rules: {
-      curly: ['error', 'all'],
-      'no-nested-ternary': 'error',
-      complexity: ['error', 10],
-      'max-depth': ['error', 3],
-      'max-lines-per-function': size(60),
-      '@stylistic/padding-line-between-statements': ['error',
-        { blankLine: 'always', prev: declarations, next: '*' },
-        { blankLine: 'any', prev: declarations, next: declarations },
-        { blankLine: 'always', prev: '*', next: [...blocks, 'return'] },
-        { blankLine: 'always', prev: blocks, next: '*' },
-      ],
-    },
-  },
-  // components
-  { files: ['**/*.{tsx,jsx}'], rules: { 'max-lines-per-function': size(100) } },
-  { files: ['**/*.{test,spec}.*'], rules: { 'max-lines-per-function': 'off' } },
-];
+## 8. A yes/no name asks a question
+A boolean variable, parameter or field, and a function that answers yes or no, starts with `is`, `has`, `can` or `should`. A name somebody else chose stays: an HTML attribute (`disabled`, `checked`), a library property, `ok` of a result as in `Response.ok`, a field of a saved file or of a foreign API.
+Why: `owed` or `kept` reads as a verb in the past tense.
+Bad: `let owed = false;`. Good: `let isSchemaOwed = false;`.
+
+## 9. Names are whole words
+The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. A one-letter name of a library is imported under a word: `import * as zod`.
+Why: in a chain of `(r) => …` and `(c) => …` the reader has to remember what each letter stands for.
+Bad: `responses.filter((r) => isFailure(r));`. Good: `responses.filter((response) => isFailure(response));`.
+
+## 10. A number has a name
+Every number except -1, 0, 1 and 2 is a constant, and a quantity carries its unit: `delayMs`, `WIDTH_PX`, `LIMIT_BYTES`. Tests keep literal numbers, like the strings of rule 2.
+Why: `code === 34` makes sense only with a comment.
+Bad: `setTimeout(save, 5000);`. Good: `const SAVE_DELAY_MS = 5000;` at the top of the file, then `setTimeout(save, SAVE_DELAY_MS);`.
+
+## 11. One line, one action
+An assignment, an `await` and a check stand on lines of their own: no `a = b = value`, no assignment inside an expression or a `return`, no `await` inside a condition, no `() => void act()` (use an arrow with braces or a named function).
+Why: in `if (isHeld && !(await isSettled(current)))` a wait is hidden.
+Bad: `if (!(await saveDraft(draft))) { return; }`. Good: `const isDraftSaved = await saveDraft(draft);` before the `if`.
+
+## 12. No condition inside a spread
+A plain `if` adds an optional field: no `...(condition && { field })`, no ternary inside `...`.
+Why: one has to evaluate the expression to learn whether the field is there.
+```ts
+// Bad
+const options = { url, ...(token && { token }) };
+
+// Good
+const options: SendOptions = { url };
+
+if (token) {
+  options.token = token;
+}
 ```
+
+## 13. Markup only names a handler
+In JSX a handler is the name of a function whose body lives above `return`; an arrow that only passes an argument is fine: `onClick={() => remove(id)}`. In markup the named function is also the answer to `() => void act()` of rule 11.
+Why: the markup shows what happens, not how.
+Bad: `<Dialog onClose={() => { setDraft(null); setError(null); }} />`. Good: `<Dialog onClose={handleClose} />`.
+
+## 14. A long choice is a component or a function
+A ternary takes at most five lines. A longer one becomes a component with an early `return null` in markup, a function in code.
+Why: the second branch is out of sight.
+```tsx
+// Bad
+{actions === undefined ? null : (
+  <div className="actions">
+    <IconButton onClick={actions.onEdit} />
+    <IconButton onClick={actions.onDelete} />
+  </div>
+)}
+
+// Good: <RowActions actions={actions} /> in the markup
+export function RowActions({ actions }: RowActionsProps) {
+  if (actions === undefined) {
+    return null;
+  }
+
+  return <ActionBar onEdit={actions.onEdit} onDelete={actions.onDelete} />;
+}
+```
+
+## 15. A file has one job
+A file has up to 300 lines, blank lines and comments included, and one component; a longer one becomes a folder of files by meaning with an `index.ts` that exports what the file did. Tests and type files have no line limit. Do not split just to fit a number.
+Why: in a long file the reader searches for the part they came for.
+Bad: one `edit-fields.tsx` with sixteen components. Good: `edit-fields/index.ts`, `edit-fields/text-field.tsx`, `edit-fields/type-cell.tsx`.
+
+## 16. A function of a file is declared with `function`
+Not `const name = () => …`. Arrows stay inside calls and expressions.
+Why: the functions of a file look alike and differ from its values.
+Bad: `const toLabel = (node: SchemaNode) => node.title.trim();`. Good: `function toLabel(node: SchemaNode) { return node.title.trim(); }`.
+
+## 17. Imports start at the root
+`./` is for the own folder and the folders inside it; everything else takes the short path from the root (`@/common/…`), never `../`. A project without such a path gets one under a task of its own; until then its habit stays.
+Why: `'../../../common/x'` does not say where it leads, and moving the file breaks it.
+Bad: `import { formatDate } from '../../common/format';`. Good: `import { formatDate } from '@/common/format';`.
+
+## 18. A comment says why
+A comment gives the reason the code cannot state: up to three lines, in English unless a written project rule says otherwise, without task or requirement numbers. Names say what the code does: a comment that repeats it is deleted, not translated.
+Why: a task number tells the reader nothing, and a retelling drifts away from the code.
+Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // the server counts attempts from one`.
+
+## 19. No `!` on a value that may be missing
+Check the value, or have it arrive ready: a function returns the record it found, not its index. The exception is a hot loop over indexes computed on the line above; the project lists such files in its linter config.
+Why: `!` promises what nobody checked, and the program fails in the user's hands.
+```ts
+// Bad
+const entry = schemas[locateSchema(id)]!;
+
+// Good
+const entry = findSchema(id);
+
+if (entry === undefined) {
+  return missingSchema(id);
+}
+```
+
+## 20. A test checks one behaviour
+A test body has up to 40 lines and up to ten checks, with a blank line between arrange, act and assert; a shared setup is a named function.
+Why: when a test with twenty checks fails, nobody can tell what broke.
+```ts
+// Bad: two behaviours in one test
+it('creates a schema', async () => {
+  const created = await createOverview();
+  expect(created.id).toMatch(/^sch_/);
+  expect(await readSchema(created.id)).toEqual(created);
+});
+
+// Good
+async function createOverview() {
+  const project = await openProject();
+
+  return createSchema(project, 'Overview');
+}
+
+it('gives a new schema an id', async () => {
+  const created = await createOverview();
+
+  expect(created.id).toMatch(/^sch_/);
+});
+
+it('reads a new schema back', async () => {
+  const created = await createOverview();
+
+  const saved = await readSchema(created.id);
+
+  expect(saved).toEqual(created);
+});
+```
+
+## 21. Small things, one hand
+Why: each is a habit with two spellings, and one of them is enough.
+- `===`, never `==`. Bad: `count == 0;`. Good: `count === 0;`.
+- In `if … else` and a ternary the direct condition comes first, not its negation. Bad: `!isReady ? wait() : start();`. Good: `isReady ? start() : wait();`.
+- Imports go in groups: libraries, then `@/`, then `./`.
+- A `switch` handles every variant of its value.
+- A loop or a named function instead of `reduce`. Bad: `rows.reduce(addRow, table);`. Good: `withRows(table, rows);`.
+- An error class declares its fields. Bad: `Object.assign(new Error(message), { code });`. Good: `new SaveError(message, code);`.
+- A promise is awaited or let go in so many words. Bad: `save();`. Good: `await save();` or `void save();`.
+
+## What ESLint checks
+The numbers above are defaults: a project may set its own in its linter; the length limit of rule 6 does not apply to `describe` and `it`, a test has its own (rule 20).
+No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 and 2, the three-part limit of rule 4, the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments (18), the length and checks of a test (20), import groups, and error fields added other than by `Object.assign` (21).
+The ready setup is `typescript.eslint.js` next to this file in the engine.
