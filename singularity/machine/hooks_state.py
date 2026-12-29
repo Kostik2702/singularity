@@ -213,7 +213,8 @@ def code_style_pointer() -> str:
     if not listed:
         return ""
     return ("Code style: before writing or reviewing code, read the file for its language "
-            f"in `{CODE_STYLE_DIR.as_posix()}/`: {listed}. Written project rules win.")
+            f"in `{CODE_STYLE_DIR.as_posix()}/`: {listed}. Written project rules win. "
+            "Fix a break in new or changed code before the work ends.")
 
 
 def code_style_paragraph() -> str:

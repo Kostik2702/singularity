@@ -742,6 +742,22 @@
     "expect": "RED"
   },
   {
+    "label": "board: a ticket with code closes without the code style result",
+    "file": "singularity/knowledge/board.py",
+    "old": "if target == \"done\" and style is None and asks_style(ticket):",
+    "new": "if False:",
+    "cmd": [
+      "{python}",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_board.py",
+      "-k",
+      "no_style or old_style_line"
+    ],
+    "expect": "RED"
+  },
+  {
     "label": "board: file-changing kinds may start without owns",
     "file": "singularity/knowledge/board.py",
     "old": "            if fm.get(\"kind\") in OWNS_KINDS and not mine:",

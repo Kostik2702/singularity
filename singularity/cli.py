@@ -35,7 +35,7 @@ mb code status|build [--all]|update|outline <file>|snippet|callers|callees|trace
                                  # the structural code graph (off until code_graph_enabled)
 mb jev status [--json]|key set|status|delete|on|off|ask|pick "<brief>"|log [--tail N] [--session S]
                                  # Jev decision API (off until `mb jev on`)
-mb board [next|show ID|move ID STATUS|start ID...|accept ID --verdict "..."|note ID "text"|assign ID|edit ID|refine ID --from FILE|check] [--project X] [--json]
+mb board [next|show ID|move ID STATUS|start ID...|accept ID --verdict "..." --style "..."|note ID "text"|assign ID|edit ID|refine ID --from FILE|check] [--project X] [--json]
                                  # the ticket board (tickets/<project>/ in the vault)
 mb init            # write ~/.singularity.json pointer + folder tree
 mb uninstall       # remove hooks/scheduler jobs/daemon (vault untouched)
@@ -503,6 +503,9 @@ def _build_parser() -> argparse.ArgumentParser:
     boac = _bo("accept", "write the verdict and close: in-progress/review -> done")
     boac.add_argument("id")
     boac.add_argument("--verdict", required=True, help="what was run and the numbers")
+    boac.add_argument("--style", help='code style check of the last diff: "clean: <who checked '
+                      'what>" or "n/a: <why>"; needed for feature, task, bug, chore and any '
+                      'ticket with owns, epic excepted')
     boac.add_argument("--by")
     bon = _bo("note", "append a dated line to the ticket's Feed")
     bon.add_argument("id")

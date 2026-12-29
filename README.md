@@ -121,7 +121,7 @@ The wrappers are ~20 lines each; all logic lives in `install/install.py`, which 
 
 > ⚠️ **`reel` is experimental.** The video-editing CLI (`reel`, plus the `reel-editor` skill) ships in v0.9.0 as a feature **still in development**: its subcommand contract is still moving, backward compatibility is not promised, and it has no `mb doctor` check of its own. Usable, but not something to build automation on yet.
 
-The installer also delivers the **code style rules** (`singularity/rules/code-style/`, today JavaScript and TypeScript): each file is linked into `~/.claude/rules/` as `singularity-code-style-<language>.md`, so Claude Code loads it when it reads or edits a matching file; every client's session start names the file in one line; and the coder, tester, web-implementer and reviewer agents read it first. A project's written rules win over it. One limit: Claude Code matches such a rule only against files **inside the session folder** — for a file outside it the session-start line and the agent's first step are what apply. `mb uninstall` removes only the installer's own files from `~/.claude/rules/`, and the managed blocks in the Codex, Gemini and Grok profiles.
+The installer also delivers the **code style rules** (`singularity/rules/code-style/`, today JavaScript and TypeScript): each file is linked into `~/.claude/rules/` as `singularity-code-style-<language>.md`, so Claude Code loads it when it reads or edits a matching file; every client's session start names the file in one line; and the coder, tester, web-implementer and reviewer agents read it first. A project's written rules win over it. A break of a rule in new or changed code is fixed before the work is accepted: the writing agents check their own diff, the reviewer checks it rule by rule (`MODE=STYLE` when there is no full review), and the board does not close a ticket with code until the result is given (`mb board accept ... --style`). One limit: Claude Code matches such a rule only against files **inside the session folder** — for a file outside it the session-start line and the agent's first step are what apply. `mb uninstall` removes only the installer's own files from `~/.claude/rules/`, and the managed blocks in the Codex, Gemini and Grok profiles.
 
 Re-running the installer is safe — it refreshes and re-verifies instead of breaking things. To remove everything (hooks, scheduled jobs, daemon) **without touching your vault**: `mb uninstall`. Already have Singularity installed? See [docs/UPGRADE.md](docs/UPGRADE.md) for exactly what changes on upgrade, and [docs/ROLLBACK.md](docs/ROLLBACK.md) to turn any specific new feature back off.
 
@@ -589,13 +589,16 @@ mb board next                    # ready tickets with closed blockers
 mb board start ID [ID ...]       # backlog/ready -> in-progress in one call (rules enforced)
 mb board assign ID --assignee "coder · sonnet · medium" --agent <agent id>
 mb board note ID "text" --by <agent id>      # executors write to the feed
-mb board accept ID --verdict "<what was run, the numbers>"   # verdict + review -> done
+mb board accept ID --verdict "<what was run, the numbers>" \
+    --style "clean: <who checked what>"   # or "n/a: <why>"; verdict + review -> done
 mb board move ID STATUS          # any other move (back to in-progress, blocked)
 mb board edit ID --level L [--level-reason "why"]            # T0 | T-lite | T-full | check
 mb board refine ID --from FILE --check                       # lint a refinement file, write nothing
 mb board refine ID --from FILE --tester <agent id> [--analyst <agent id>]   # write it into the ticket
 mb board check                   # invariants of the whole board
 ```
+
+A `feature`, `task`, `bug` or `chore` ticket, and any other with `owns` (an epic excepted), closes only through `accept` with `--style`, the result of the code style check of its last diff: `move ID done` refuses it with `no_style`.
 
 Tickets live in `tickets/<project>/` in the vault. The lead session writes tickets and accepts the result; executors do the work (the `team-lead` skill carries the rubric).
 

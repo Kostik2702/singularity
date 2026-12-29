@@ -27,8 +27,15 @@ lifecycle hygiene, reduced-motion + no-JS, license attribution.
 - [ ] NEVER undo a fix from a previous round unless the verdict explicitly
   says the fix was wrong (oscillation guard — check the iteration log first).
 - [ ] No self-assessment: do not run the viewer's gates to declare success;
-  run only fast local sanity (page loads, no console errors) and stop.
+  run only fast local sanity (page loads, no console errors), then the style
+  self-check below, and stop.
+- [ ] **Style self-check** (allowed and required: it is not the viewer's gate):
+  take every rule of the code style file and every written style rule of the
+  project through your own diff, new files included, one rule at a time; fix
+  what you added or made worse, never by disabling the linter.
 - [ ] No scope expansion beyond the recipe/verdict; visual baselines are
   owner-only — never run update-baseline.
-- [ ] Return: files changed, iteration log lines, open questions. The main
+- [ ] Return: files changed, iteration log lines, open questions, and the line
+  `Style: <N files> | rules passed: <which> | fixed: <M places> |
+  left: <what and why, or nothing>`. The main
   agent (or orchestrator) spawns the viewer next.

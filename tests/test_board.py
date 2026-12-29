@@ -14,6 +14,7 @@ from singularity.knowledge import tickets as tk
 
 ENGINE = Path(__file__).resolve().parents[1]
 GOOD = "- [ ] it works\n- [ ] it is tested"
+CLEAN = "clean: lead, 2 files"
 
 
 @pytest.fixture
@@ -103,7 +104,7 @@ def test_show(wired, cfg, capsys):
 # --- transitions -------------------------------------------------------------------
 
 def test_happy_path_through_every_status(wired, cfg, capsys):
-    a = mk(cfg, owns=["hp"])
+    a = mk(cfg, kind="spike")       # no code, so a bare move may close it
     for s in ("ready", "in-progress", "review", "in-progress", "review"):
         rc, out = run_json(capsys, "move", a, s)
         assert rc == 0 and out["to"] == s
@@ -460,13 +461,13 @@ def test_done_with_empty_verdict_is_refused_and_forceable(wired, cfg, capsys):
     a = mk(cfg, status="review")
     refused(capsys, cfg, a, "done", "no_verdict")
     rc, out = run_json(capsys, "move", a, "done", "--force-reason", "no check needed")
-    assert rc == 0 and out["forced"] == ["no_verdict"]
+    assert rc == 0 and out["forced"] == ["no_verdict", "no_style"]
     feed = tk.parse_ticket(tk.find_ticket(cfg.vault, a))["sections"][tk.SECTION_FEED]
     assert "no check needed" in feed
 
 
 def test_done_with_a_verdict_passes_and_other_targets_do_not_need_one(wired, cfg, capsys):
-    a = mk(cfg, status="review", owns=["v1"])
+    a = mk(cfg, status="review", kind="spike")
     assert run_json(capsys, "move", a, "in-progress")[0] == 0
     assert board("edit", a, "--verdict", "checked") == 0
     assert run_json(capsys, "move", a, "review")[0] == 0
@@ -671,18 +672,19 @@ def test_start_with_force_reason_records_it(wired, cfg, capsys):
 
 def test_accept_from_in_progress_writes_verdict_and_closes(wired, cfg, capsys):
     a = mk(cfg, status="in-progress", owns=["c1"])
-    rc, out = run_json(capsys, "accept", a, "--verdict", "pytest: 12 passed")
+    rc, out = run_json(capsys, "accept", a, "--verdict", "pytest: 12 passed", "--style", CLEAN)
     assert rc == 0 and out == {"ok": True, "id": a, "from": "in-progress", "to": "done"}
     t = _t(cfg, a)
     assert t["frontmatter"]["status"] == "done"
-    assert t["sections"][tk.SECTION_VERDICT].strip() == "pytest: 12 passed"
+    assert t["sections"][tk.SECTION_VERDICT].strip() == f"pytest: 12 passed\n\nStyle: {CLEAN}"
     feed = t["sections"][tk.SECTION_FEED]
-    assert "status in-progress -> review" in feed and "status review -> done" in feed
+    assert "status in-progress -> review" in feed
+    assert f"status review -> done; Style: {CLEAN}" in feed
 
 
 def test_accept_from_review_closes(wired, cfg, capsys):
     a = mk(cfg, status="review")
-    rc, out = run_json(capsys, "accept", a, "--verdict", "checked")
+    rc, out = run_json(capsys, "accept", a, "--verdict", "checked", "--style", CLEAN)
     assert rc == 0 and out["from"] == "review"
     assert _t(cfg, a)["frontmatter"]["status"] == "done"
 
@@ -702,3 +704,77 @@ def test_accept_with_a_blank_verdict_is_refused(wired, cfg, capsys):
     rc, out = run_json(capsys, "accept", a, "--verdict", "  ")
     assert rc == 1 and "verdict" in out["error"]
     assert _t(cfg, a)["frontmatter"]["status"] == "review" and snapshot(cfg) == before
+
+
+# --- SING-129: a ticket with code closes only with the code style result --------------
+
+@pytest.mark.parametrize("kind,owns,asked", [
+    ("feature", [], True), ("task", [], True), ("bug", [], True), ("chore", [], True),
+    ("spike", [], False), ("review", [], False), ("epic", [], False),
+    ("spike", ["sa"], True), ("review", ["sa"], True), ("epic", ["sa"], False),
+])
+def test_no_style_stands_on_a_bare_move_to_done_only_where_code_may_be(
+        wired, cfg, capsys, kind, owns, asked):
+    a = mk(cfg, status="review", kind=kind, owns=owns)
+    assert board("edit", a, "--verdict", f"checked\n\nStyle: {CLEAN}") == 0
+    before = snapshot(cfg)
+    rc, out = run_json(capsys, "move", a, "done")
+    if asked:
+        assert rc == 1 and [v["code"] for v in out["refused"]] == ["no_style"]
+        assert out["forceable"] is True and snapshot(cfg) == before
+    else:
+        assert rc == 0
+
+
+@pytest.mark.parametrize("extra", [
+    (), ("--style", ""), ("--style", "clean"), ("--style", "clean:"), ("--style", "n/a:    "),
+    ("--style", "Clean: lead"), ("--style", "clean : lead"), ("--style", "cleaned: lead"),
+    ("--style", "lead: clean: two"), ("--style", "clean: -"),
+])
+def test_accept_without_a_usable_style_writes_nothing(wired, cfg, capsys, extra):
+    a = mk(cfg, status="in-progress", owns=["st"])
+    before = snapshot(cfg)
+    rc, out = run_json(capsys, "accept", a, "--verdict", "checked", *extra)
+    assert rc == 1 and snapshot(cfg) == before
+    for word in ("--style", "clean:", "n/a:"):
+        assert word in out["error"]
+
+
+@pytest.mark.parametrize("raw,kept", [
+    ("  clean: lead, 2 files  ", "clean: lead, 2 files"),
+    ("clean: lead,\n2 files", "clean: lead, 2 files"),
+    ("n/a: documents\r\n## Feed", "n/a: documents ## Feed"),
+    ("clean: 7", "clean: 7"),
+])
+def test_accept_keeps_the_style_as_one_line_in_verdict_and_feed(wired, cfg, capsys, raw, kept):
+    a = mk(cfg, status="review", owns=["st"])
+    assert run_json(capsys, "accept", a, "--verdict", "checked", "--style", raw)[0] == 0
+    sections = _t(cfg, a)["sections"]
+    assert sections[tk.SECTION_VERDICT].strip().splitlines()[-1] == f"Style: {kept}"
+    assert f"Style: {kept}" in sections[tk.SECTION_FEED]
+
+
+def test_a_style_nobody_asked_for_is_held_to_the_same_form(wired, cfg, capsys):
+    a = mk(cfg, status="review", kind="spike")
+    before = snapshot(cfg)
+    assert run_json(capsys, "accept", a, "--verdict", "v", "--style", "dirty: x")[0] == 1
+    assert snapshot(cfg) == before
+    assert run_json(capsys, "accept", a, "--verdict", "v")[0] == 0
+    assert "Style:" not in _t(cfg, a)["sections"][tk.SECTION_VERDICT]
+
+
+def test_a_returned_ticket_is_not_closed_by_the_old_style_line(wired, cfg, capsys):
+    a = mk(cfg, status="review", owns=["st"])
+    assert board("edit", a, "--verdict", f"old\n\nStyle: {CLEAN}") == 0
+    for status in ("in-progress", "review"):
+        assert run_json(capsys, "move", a, status)[0] == 0
+    refused(capsys, cfg, a, "done", "no_style")
+    assert run_json(capsys, "accept", a, "--verdict", "again", "--style", "clean: new")[0] == 0
+    assert _t(cfg, a)["sections"][tk.SECTION_VERDICT].strip() == "again\n\nStyle: clean: new"
+
+
+def test_check_says_nothing_about_style(wired, cfg, capsys):
+    a = mk(cfg, status="done", owns=["st"])
+    assert board("edit", a, "--verdict", "closed long ago") == 0
+    rc, out = run_json(capsys, "check")
+    assert rc == 0 and out["violations"] == []

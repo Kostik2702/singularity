@@ -89,6 +89,30 @@ DELIVERIES: list[tuple[str, str, Path, str]] = [
     ("code style is read before code is written", "agent",
      AGENTS / "reviewer.md", "{{CODE_STYLE}}"),
 
+    # 2026-12-29, SING-129: the rule was read before the edit and the place was
+    # still missed. A break goes back to the coder before acceptance.
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "reviewer.md", "back to the coder, fixed before acceptance"),
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "reviewer.md", "no gap analysis, none of the sections below"),
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "reviewer.md", "each place is a STYLE finding"),
+    ("a code style break is fixed before acceptance", "skill",
+     ENGINE / "singularity" / "workflow" / "phase-3-implementation.md",
+     "Style self-check before Exit"),
+    ("a code style break is fixed before acceptance", "skill",
+     ENGINE / "singularity" / "workflow" / "phase-4-review.md", "go through EVERY rule"),
+    ("a code style break is fixed before acceptance", "skill",
+     ENGINE / "singularity" / "workflow" / "phase-4-review.md", "no style break left"),
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "coder.md", "Style self-check"),
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "tester.md", "Style self-check"),
+    ("a code style break is fixed before acceptance", "agent",
+     AGENTS / "web-implementer.md", "Style self-check"),
+    ("a code style break is fixed before acceptance", "skill",
+     SKILLS / "team-lead" / "SKILL.md", "accepted only after a style check"),
+
     # --- every subagent: preamble sections 1-2 are the mandatory minimum -----
     ("a claim of absence requires a control", "preamble §2", PREAMBLE,
      "is not evidence by itself"),

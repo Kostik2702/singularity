@@ -265,6 +265,7 @@ def test_the_line_names_a_real_path_and_stays_short():
     assert "\n" not in line and f"`{folder}/`" in line
     assert "typescript.md (.ts .tsx .mts .cts .js .jsx .mjs .cjs)" in line
     assert len(line.replace(folder, "")) <= 300
+    assert "Fix a break in new or changed code before the work ends." in line
 
 
 @pytest.mark.parametrize("registrar", ["register_codex", "register_gemini", "register_grok"])

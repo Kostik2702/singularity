@@ -55,6 +55,21 @@ its own limit is 300 characters without the folder path for the files shipped
 now, and it is never truncated. Codex and Grok blocks are written, as before,
 only when a vault is configured.
 
+### Reading is not doing: the check (SING-129)
+
+A rule read before the edit can still be missed, so a break in new or changed
+code goes back to the coder before acceptance. Three checks and one gate:
+
+| Who | Where the rule stands |
+|---|---|
+| the author, over its own diff | `coder.md`, `tester.md`, `web-implementer.md`; without a ticket `workflow/phase-3-implementation.md` and `phase-4-review.md` |
+| someone who did not write the code, rule by rule | `reviewer.md`: Code style check, in a full review and in `MODE=STYLE` |
+| the lead, at acceptance | `skills/team-lead/SKILL.md` §6 |
+| the board | `mb board accept --style`, else the refusal; `move ID done` -> `no_style` (`knowledge/board.py`) |
+
+The board cannot tell whether the answer is true; it makes the lead give one, and
+the value stays in the Feed.
+
 ## Budget
 
 SessionStart is paid for in every session. The figure is not kept in prose: it

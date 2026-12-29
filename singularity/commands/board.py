@@ -92,7 +92,7 @@ def cmd_board(cfg, args) -> int:
             _out(args, {"ok": ok, "results": results}, "\n".join(lines))
             return 0 if ok else 1
         if action == "accept":
-            res = bd.accept(vault, cfg.get, args.id, args.verdict, by=args.by)
+            res = bd.accept(vault, cfg.get, args.id, args.verdict, style=args.style, by=args.by)
             _out(args, {"ok": True, **res}, f"{res['id']}: {res['from']} -> {res['to']}")
             return 0
         if action == "note":

@@ -118,6 +118,15 @@ def test_team_lead_fragment_carries_the_ticket_rule():
     assert "never do the work yourself" in TEAM_LEAD_FRAGMENT
 
 
+def test_team_lead_accepts_code_only_with_the_style_result():
+    text = _text()
+    example = next(line for line in text.splitlines() if "The check passes:" in line)
+    assert "mb board accept ID" in example and "--style" in example
+    assert "ci|owner|style>" in text, "the return reason the lead is told to write"
+    rows = [line for line in text.splitlines() if line.startswith("|") and "MODE=STYLE" in line]
+    assert len(rows) == 1 and "sonnet · medium" in rows[0]
+
+
 def test_team_lead_covers_sections_one_to_thirteen():
     import re
 

@@ -23,8 +23,16 @@ TypeScript), and every client gets them without being asked (SING-126).
   profile blocks, name the file to read before writing or reviewing code. The
   line is there without a vault too.
 * coder, tester, web-implementer and reviewer read it first. The order is:
-  written project rules, the code style file, the neighbouring code. A broken
-  rule in new or changed code is a MEDIUM review finding.
+  written project rules, the code style file, the neighbouring code.
+* A broken rule in new or changed code goes back to the coder before acceptance
+  (SING-129). The reviewer has a STYLE severity, a CODE STYLE report section
+  with a line per rule and a short `MODE=STYLE` for tickets without a full
+  review; coder, tester and web-implementer check their own diff; the lead
+  accepts only after a check by someone who did not write the code.
+* `mb board accept` needs `--style "clean: …"` or `--style "n/a: …"` for
+  feature, task, bug, chore and any other ticket with `owns` (epic excepted),
+  and `mb board move ID done` refuses those tickets with `no_style`
+  (`--force-reason` bypasses it). Tickets already in progress are no exception.
 * A new language is a new file in the folder. A file without `paths` is not
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in

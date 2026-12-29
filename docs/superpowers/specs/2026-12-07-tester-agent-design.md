@@ -600,7 +600,7 @@ ready ─► coder (code + unit) ─► report            [coder's ticket: in-pr
 
 **`coder.md:55`:** "Update/add **unit** tests next to the changed code (happy path, edge cases, at least one negative); tests above the unit level belong to the tester when the project has one."
 
-**`reviewer.md`**, section 7: "Reading-level coverage only. When a tester verifies the ticket, do not assess mutation adequacy and do not wait for the tester's report — the lead consolidates both."
+**`reviewer.md`**, section 8: "Reading-level coverage only. When a tester verifies the ticket, do not assess mutation adequacy and do not wait for the tester's report — the lead consolidates both."
 
 **`phase-5-verify.md:15–18`:** "A new gate is proven by a planted violation using the project's plant mechanism (for ticketed work: the tester's plant table in a private copy)." The text keeps the engine's own example as `phase-5-verify.md:15` has it ("In this engine that is a case in `tests/plants.json` …"): `tests/plants.json` is an example of a project's plant mechanism, not a rule for every project.
 
@@ -629,7 +629,7 @@ ready ─► coder (code + unit) ─► report            [coder's ticket: in-pr
 
 Measurability is provided by feed conventions (introduced at rollout). The markers are parsed literally and stay in Russian:
 
-- `ВОЗВРАТ: причина=<tester|lead-check|review|ci|owner>` — on every return (the value after `причина=` is the reason);
+- `ВОЗВРАТ: причина=<tester|lead-check|review|ci|owner|style>` — on every return (the value after `причина=` is the reason);
 - `ИСТОЧНИК: SSD-N` — in a bug ticket for a defect missed in SSD-N (the value is the source ticket);
 - `ПРИЁМКА: начало` / `ПРИЁМКА: конец, вызовов=<n>` — the lead marks the start and the end of their check, with the number of requests.
 

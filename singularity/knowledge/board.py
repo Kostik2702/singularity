@@ -11,6 +11,9 @@ Refusal codes (stable, they appear in `--json`):
     no_owns              in-progress without `owns` on a file-changing kind (force-able)
     blocked_cycle        `blocked_by` loops back to the ticket          (never bypassed)
     no_verdict           moving to `done` with an empty Verdict       (force-able)
+    no_style             `move ... done` on a ticket that asks for the code style
+                         check, whatever its Verdict says: only `accept` with
+                         `--style` closes it                          (force-able)
     unknown_ref          `blocked_by` / `parent` names no ticket      (never bypassed)
     blocked_open         a `blocked_by` ticket is not done            (force-able)
     no_criteria          empty "Acceptance criteria"                  (force-able)
@@ -30,9 +33,13 @@ Public API:
     criteria_filled(text)                  -> bool
     owns_collide(a, b)                     -> [(x, y)]  overlapping entry pairs, as written
     wip_limit(cfg_get, project)            -> int
-    check_move(tickets, ticket, target, limit)     -> [Violation]
+    asks_style(ticket)                             -> bool  feature, task, bug, chore, or
+                                                      any other kind with `owns`, epic never
+    style_value(raw)                               -> str   `--style` as one line, or BoardError
+    check_move(tickets, ticket, target, limit, style=None)  -> [Violation]
     check_all(tickets, limit_for)          -> [dict]   invariants over the whole board
-    move(vault, cfg_get, ticket_id, target, force_reason=None, by=None) -> dict
+    move(vault, cfg_get, ticket_id, target, force_reason=None, by=None, style=None) -> dict
+    accept(vault, cfg_get, ticket_id, verdict, style=None, by=None)     -> dict
     add_note(vault, ticket_id, text, by=None)      -> dict
     assign(vault, ticket_id, assignee=None, agent=None, by=None) -> dict
     find_cycle(blocked)                 -> list[str] | None   a blocked_by cycle (incl. self-block)
@@ -72,10 +79,12 @@ from . import tickets as tk
 DEFAULT_WIP_LIMIT = 4
 # kinds whose work changes files: without `owns` they would collide invisibly
 OWNS_KINDS = ("feature", "task", "bug", "chore")
+# the two ways a `--style` value may begin: checked, or nothing to check
+_STYLE_ANSWERS = ("clean", "n/a")
 _CRITERIA_FROM = ("ready", "in-progress", "review", "done")
 _PLACEHOLDERS = {"tbd", "todo", "-", "- [ ]", "*", "n/a", "..."}
-_FORCEABLE = ("blocked_open", "no_criteria", "wip_limit", "owns_overlap", "no_verdict", "no_owns",
-              "not_refined")
+_FORCEABLE = ("blocked_open", "no_criteria", "wip_limit", "owns_overlap", "no_verdict", "no_style",
+              "no_owns", "not_refined")
 # the moves that start work; a return (from blocked or review) is not refined anew
 _REFINEMENT_GATED = (("backlog", "ready"), ("ready", "in-progress"))
 _REFINED_LEVELS = ("T-lite", "T-full")
@@ -268,6 +277,25 @@ def _is_epic(t: dict[str, Any]) -> bool:
     return _fm(t).get("kind") == "epic"
 
 
+def asks_style(ticket: dict[str, Any]) -> bool:
+    """Does closing this ticket need the result of the code style check?"""
+    fm = _fm(ticket)
+    if _is_epic(ticket):
+        return False
+    return fm.get("kind") in OWNS_KINDS or bool(fm.get("owns"))
+
+
+def style_value(raw: str | None) -> str:
+    """The `--style` answer as the one line the ticket keeps."""
+    text = " ".join((raw or "").split())
+    answer, colon, detail = text.partition(":")
+    if not colon or answer not in _STYLE_ANSWERS or not any(c.isalnum() for c in detail):
+        raise BoardError('accept needs the result of the code style check of this diff: '
+                         '--style "clean: <who checked what>" or '
+                         '--style "n/a: <why there is nothing to check>"')
+    return text
+
+
 def _in_progress(tickets: list[dict[str, Any]], project: str,
                  skip: str | None = None) -> list[dict[str, Any]]:
     return [t for t in tickets if _fm(t).get("project") == project
@@ -300,8 +328,9 @@ def _not_refined(ticket: dict[str, Any]) -> Violation | None:
 
 
 def check_move(tickets: list[dict[str, Any]], ticket: dict[str, Any],
-               target: str, limit: int) -> list[Violation]:
-    """Every reason `ticket` may not go to `target`; empty means allowed."""
+               target: str, limit: int, style: str | None = None) -> list[Violation]:
+    """Every reason `ticket` may not go to `target`; empty means allowed.
+    `style` is the value `accept` has already checked; a bare move has none."""
     fm, tid, by_id = _fm(ticket), _id(ticket), _by_id(tickets)
     current = str(fm.get("status"))
     out: list[Violation] = []
@@ -315,6 +344,11 @@ def check_move(tickets: list[dict[str, Any]], ticket: dict[str, Any],
                                            f"(mb board edit {tid} --verdict ...)"))
     elif not _allowed(ticket, target):
         out.append(Violation("bad_transition", f"{tid}: {current} -> {target} is not an allowed move"))
+    # its own `if`, so a forced close over an empty Verdict records both codes
+    if target == "done" and style is None and asks_style(ticket):
+        out.append(Violation("no_style", f"{tid} is closed only by accept, with the code style "
+                                         f"result of the last diff (mb board accept {tid} --verdict ... "
+                                         f"--style \"clean: ...\" or \"n/a: ...\")"))
     for ref in _unknown_refs(ticket, by_id):
         out.append(Violation("unknown_ref", f"{tid} refers to {ref}, which is not a ticket"))
     if target in _CRITERIA_FROM and not criteria_filled(ticket["sections"][tk.SECTION_CRITERIA]):
@@ -434,17 +468,19 @@ class Refused(Exception):
 
 
 def move(vault: Path, cfg_get: Any, ticket_id: str, target: str,
-         force_reason: str | None = None, by: str | None = None) -> dict[str, Any]:
+         force_reason: str | None = None, by: str | None = None,
+         style: str | None = None) -> dict[str, Any]:
     """Move a ticket; raise `Refused` (file untouched) when a rule says no.
     `force_reason` bypasses only the force-able codes and is written to the
-    Feed. The rules are evaluated under the ticket's lock, on current content."""
+    Feed. The rules are evaluated under the ticket's lock, on current content.
+    `style` comes from `accept` only and is written to the Feed line."""
     path = _need(vault, ticket_id)
     state: dict[str, Any] = {}
 
     def gate(parsed: dict[str, Any]) -> None:
         everyone = [parsed if _id(t) == ticket_id else t for t in tk.iter_tickets(vault)]
         project = str(_fm(parsed).get("project"))
-        violations = check_move(everyone, parsed, target, wip_limit(cfg_get, project))
+        violations = check_move(everyone, parsed, target, wip_limit(cfg_get, project), style)
         if violations:
             if not (force_reason and can_force(violations)):
                 raise Refused(violations)
@@ -462,6 +498,8 @@ def move(vault: Path, cfg_get: Any, ticket_id: str, target: str,
 
     def feed_for(parsed: dict[str, Any]) -> str:
         line = f"status {_fm(parsed).get('status')} -> {target}"
+        if style is not None:
+            line += f"; Style: {style}"
         if force_reason:
             line += f" [force: {force_reason}]"
         if state.get("forced"):
@@ -594,19 +632,25 @@ def start(vault: Path, cfg_get: Any, ticket_id: str, assignee: str | None = None
 
 
 def accept(vault: Path, cfg_get: Any, ticket_id: str, verdict: str,
-           by: str | None = None) -> dict[str, Any]:
+           style: str | None = None, by: str | None = None) -> dict[str, Any]:
     """Write the lead's verdict and close the ticket. No force: a forced close
-    stays a deliberate, separate `move ID done --force-reason`. The status is
-    checked before the verdict is written, so a wrong ticket is left untouched."""
+    stays a deliberate, separate `move ID done --force-reason`. The status
+    and the style result are checked before the verdict is written, so a wrong
+    ticket or answer leaves the file untouched."""
     if not verdict.strip():
         raise BoardError("accept needs a verdict: what was run and the numbers")
-    status = str(_fm(tk.parse_ticket(_need(vault, ticket_id))).get("status"))
+    ticket = tk.parse_ticket(_need(vault, ticket_id))
+    status = str(_fm(ticket).get("status"))
     if status not in ("in-progress", "review"):
         raise BoardError(f"{ticket_id} is '{status}': accept takes a ticket in progress or in review")
+    # given where nothing asks for it, the answer is held to the same form
+    if style is not None or asks_style(ticket):
+        style = style_value(style)
+        verdict = f"{verdict.strip()}\n\nStyle: {style}"
     edit(vault, ticket_id, {"verdict": verdict}, by=by)
     if status == "in-progress":
         move(vault, cfg_get, ticket_id, "review", by=by)
-    move(vault, cfg_get, ticket_id, "done", by=by)
+    move(vault, cfg_get, ticket_id, "done", by=by, style=style)
     return {"id": ticket_id, "from": status, "to": "done"}
 
 

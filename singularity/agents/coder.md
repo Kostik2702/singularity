@@ -65,6 +65,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 - [ ] Every write landed: `git status` / `ls` each written path (a write into a missing dir can fail silently).
 - [ ] Self-check each changed path: empty input, error case, null/undefined, unreachable branch.
 - [ ] A ticket with Scenarios: walk EVERY one of them through your code before reporting (Given → When → Then, file:line); one that does not hold is a fix or a blocker. Write no tests for the scenarios: those are the tester's, unit tests next to the code stay yours. Behaviour that the ticket does not state → a question in the report, never a guess.
+- [ ] **Style self-check**, after the last edit: take every rule of the code style file and every written style rule of the project through your own diff, one rule at a time. Files: `git -c core.quotePath=false diff -M --name-status <base>` plus `git -c core.quotePath=false ls-files --others --exclude-standard`, narrowed to the ticket's `owns`. Fix what you added or made worse; run the project linter, never disable it or add to its exceptions. A rule that seems to harm here: say so in the report, never depart from it in silence.
 - [ ] Attach test/command OUTPUT, not a retelling.
 
 ## Handoff
@@ -78,6 +79,8 @@ Files changed:
 - <path>: <what changed> [confidence: X%]
 
 Quality gates: tests <pass|fail> | format <pass|fail> | lint <pass|fail> | build <pass|fail>
+
+Style: <N files> | rules passed: <which> | fixed: <M places> | left: <what and why, or "nothing">
 
 Scenarios walked: <S-n → file:line, or "none on the ticket">
 

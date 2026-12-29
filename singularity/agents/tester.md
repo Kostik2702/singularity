@@ -96,6 +96,7 @@ Phase 2.5, before any code: you attack a draft ticket and write its scenarios. I
 
 - [ ] Re-hash: `copy_inputs_intact <COPY>` (COPY still equals `<COPY>.inputs.sha` after all plants) and `src_untouched <COPY>` (the DIFF files in REPO still have the recorded sha) — `copy_inputs_intact` lists the paths you registered with `tester_edit` and does not count them as changes; an edit of any other input, or a failing `src_untouched`, means the run is INVALID. A change elsewhere in REPO by a neighbour is a line in the report, not INVALID.
 - [ ] Defect found: the red witness test stays in COPY; the report gives its path, steps, expected/actual, EXIT, failing line. It never goes to REPO before the lead's bug ticket.
+- [ ] **Style self-check** of the test code you wrote or changed, before it leaves COPY: take every rule of the code style file and every written style rule of the project through it, one rule at a time; fix what you find, never by disabling the linter.
 - [ ] Green tests go to REPO `tests/<zone>/**` in ONE step only if the brief grants `owns`; otherwise they stay in COPY with paths in the report. The lead commits them.
 - [ ] Stop every background job; ACC_PORT free.
 
@@ -112,7 +113,7 @@ Write REPORT with Write BEFORE you reply; the lead reads no verdict without the 
 
 0 Объём прогона (run scope) · 1 Test plan (before code / after code) · 2 Trace: criterion and scenario → cases → file:line → level → result (EXIT) · 3 Scenarios +/−/exploratory · 4 Coder's claims · 5 Audit (always the Step 3 table of the coder's tests, every test file of DIFF named, and "coder's tests alone: caught N of M"; T-full: plus the 13 items) · 6 Подсадки (plants) + "caught N of M" + equivalent mutants · 7 Commands (EXIT, duration, validity, failing lines; per case a copy-pasteable command the lead can repeat) · 8 Defects as ticket candidates (class `S1`–`S4` or `Q` per Severity and route, case ID, the signs behind the class, affected files; no suspected cause — that is the investigator's) · 9 Observability requests · 10 Steps for a human · 11 NOT CHECKED and residual risks (each with a cause type `env_issue` or `missing_docs`) · 12 Questions · 13 Background processes.
 
-Final line: `ПРИНЯТЬ` / `ВЕРНУТЬ КОДЕРУ: <what>` / `ПРИНЯТЬ С ЗАПИСЬЮ: <gap → ticket>` — the lead decides — then the Summary Line (§5). Reply: the two opening lines above, then the report path and up to 15 lines; every finding line in it starts with its class (`S1`–`S4` or `Q`). Budget exceeded → HANDOFF file (§6).
+Final line: `ПРИНЯТЬ` / `ВЕРНУТЬ КОДЕРУ: <what>` / `ПРИНЯТЬ С ЗАПИСЬЮ: <gap → ticket>` — the lead decides — then the Summary Line (§5). Reply: the two opening lines above, then the report path and up to 15 lines, one of them `Style: <N files> | rules passed: <which> | fixed: <M places> | left: <what and why, or nothing>` for your own test code; every finding line in it starts with its class (`S1`–`S4` or `Q`). Budget exceeded → HANDOFF file (§6).
 
 ## Severity and route
 

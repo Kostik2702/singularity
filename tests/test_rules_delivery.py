@@ -96,6 +96,18 @@ def test_registered_paths_all_live_in_the_engine():
             f"{rule} -> {surface}: {path} is outside the engine"
 
 
+def test_the_style_return_markers_name_one_place_each():
+    """A marker that occurs twice keeps the registry green after the rule it
+    guards is deleted."""
+    rows = [r for r in rules_delivery.DELIVERIES
+            if r[0] == "a code style break is fixed before acceptance"]
+    assert {path.name for _, _, path, _ in rows} == {
+        "reviewer.md", "coder.md", "tester.md", "web-implementer.md", "SKILL.md",
+        "phase-3-implementation.md", "phase-4-review.md"}
+    for _, _, path, marker in rows:
+        assert path.read_text(encoding="utf-8").count(marker) == 1, f"{path.name}: {marker!r}"
+
+
 # --- the preamble ships with the engine, not with the vault ------------------
 
 def test_preamble_exists_in_the_engine():
