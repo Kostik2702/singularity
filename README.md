@@ -121,6 +121,8 @@ The wrappers are ~20 lines each; all logic lives in `install/install.py`, which 
 
 > ⚠️ **`reel` is experimental.** The video-editing CLI (`reel`, plus the `reel-editor` skill) ships in v0.9.0 as a feature **still in development**: its subcommand contract is still moving, backward compatibility is not promised, and it has no `mb doctor` check of its own. Usable, but not something to build automation on yet.
 
+The installer also delivers the **code style rules** (`singularity/rules/code-style/`, today JavaScript and TypeScript): each file is linked into `~/.claude/rules/` as `singularity-code-style-<language>.md`, so Claude Code loads it when it reads or edits a matching file; every client's session start names the file in one line; and the coder, tester, web-implementer and reviewer agents read it first. A project's written rules win over it. One limit: Claude Code matches such a rule only against files **inside the session folder** — for a file outside it the session-start line and the agent's first step are what apply. `mb uninstall` removes only the installer's own files from `~/.claude/rules/`, and the managed blocks in the Codex, Gemini and Grok profiles.
+
 Re-running the installer is safe — it refreshes and re-verifies instead of breaking things. To remove everything (hooks, scheduled jobs, daemon) **without touching your vault**: `mb uninstall`. Already have Singularity installed? See [docs/UPGRADE.md](docs/UPGRADE.md) for exactly what changes on upgrade, and [docs/ROLLBACK.md](docs/ROLLBACK.md) to turn any specific new feature back off.
 
 ### Verify

@@ -42,6 +42,10 @@ AGENTS_TOKEN = "{{AGENTS}}"
 # that must execute, so it is mechanism and ships with the engine.
 WORKFLOW_TOKEN = "{{WORKFLOW}}"
 
+# `{{CODE_STYLE}}` — the folder of the code style files an agent reads before it
+# writes or reviews code. Inside the engine for the same reason as the phases.
+CODE_STYLE_TOKEN = "{{CODE_STYLE}}"
+
 MARKER = ".singularity-owned.json"
 
 # Rendered only for text we author. A binary or an unknown extension is copied
@@ -60,11 +64,16 @@ def default_workflow_dir() -> Path:
     return Path(__file__).resolve().parents[1] / "singularity" / "workflow"
 
 
+def default_code_style_dir() -> Path:
+    """Where the code style files live — inside the engine, never the vault."""
+    return Path(__file__).resolve().parents[1] / "singularity" / "rules" / "code-style"
+
+
 def render_text(text: str, vault: Path, agents: Path | None = None,
                 workflow: Path | None = None) -> str:
     """Every `{{VAULT}}` replaced by this machine's vault path, every
     `{{AGENTS}}` by the deployed-agents directory, every `{{WORKFLOW}}` by the
-    engine's phase directory.
+    engine's phase directory and every `{{CODE_STYLE}}` by its code style folder.
 
     `{{AGENTS}}` and `{{WORKFLOW}}` render via `as_posix()`, `{{VAULT}}` via
     `str()`. `str()` on Windows yields backslashes and produced a MIXED
@@ -76,6 +85,7 @@ def render_text(text: str, vault: Path, agents: Path | None = None,
     them. `{{VAULT}}` keeps `str()` byte for byte: issue #17 names only
     `{{AGENTS}}`."""
     out = text.replace(TOKEN, str(vault))
+    out = out.replace(CODE_STYLE_TOKEN, default_code_style_dir().as_posix())
     out = out.replace(AGENTS_TOKEN, (agents if agents is not None
                                      else default_agents_dir()).as_posix())
     return out.replace(WORKFLOW_TOKEN, (workflow if workflow is not None
@@ -93,7 +103,8 @@ def file_has_token(path: Path) -> bool:
     # from this check does not fail — the tree is linked instead of rendered
     # and the literal `{{...}}` reaches the deployed file, where it reads as a
     # path and resolves to nothing.
-    return any(t in text for t in (TOKEN, AGENTS_TOKEN, WORKFLOW_TOKEN))
+    return any(t in text for t in (TOKEN, AGENTS_TOKEN, WORKFLOW_TOKEN,
+                                   CODE_STYLE_TOKEN))
 
 
 def tree_has_token(root: Path) -> bool:

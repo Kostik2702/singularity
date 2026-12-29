@@ -21,6 +21,7 @@ lifecycle hygiene, reduced-motion + no-JS, license attribution.
 
 ## Loop rules (anti-oscillation)
 
+- [ ] Code style, BEFORE the first edit: read the file in `{{CODE_STYLE}}/` whose `paths` covers the extension you are about to write. Order of precedence: written project rules, then the code style file, then the neighbouring code; written rules are CLAUDE.md, a project document, the linter and formatter config.
 - [ ] Address EVERY numbered defect in the viewer verdict; for each one line
   in the iteration log: `defect #N -> change made -> file:line`.
 - [ ] NEVER undo a fix from a previous round unless the verdict explicitly

@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from ..config import Config, validate_config
 
@@ -145,6 +146,80 @@ TEAM_LEAD_FRAGMENT = """## Delegating to executors
 - You choose model and effort (haiku — reading, mechanics; sonnet — code by a plan; opus — checks, always named; none named → agent's default, else session's). 2–4 background executors; big results as a file.
 - Fable only via `advisor` with `ПОЧЕМУ FABLE:`. Council only on the owner's command.
 - Budget spent: stop, ask the owner."""
+
+
+# --- code style files ---------------------------------------------------------
+# One source for what exists (install/register_rules.py deploys it) and for the
+# line that names it (SessionStart and the Codex, Gemini and Grok blocks). A new
+# language is a new file in the folder, nothing here changes.
+
+CODE_STYLE_DIR = Path(__file__).resolve().parents[1] / "rules" / "code-style"
+
+
+class CodeStyleSource(NamedTuple):
+    path: Path
+    patterns: list[str]
+    problem: str        # why it cannot be delivered; empty when it can
+
+
+def _read_code_style(path: Path) -> CodeStyleSource:
+    import yaml
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return CodeStyleSource(path, [], f"cannot be read ({exc})")
+    head = re.match(r"---\n(.*?)\n---[ \t]*(\n|$)", text, re.DOTALL)
+    if head is None:
+        return CodeStyleSource(path, [], "no frontmatter")
+    try:
+        meta = yaml.safe_load(head.group(1))
+    except Exception:  # noqa: BLE001 — a bad date raises ValueError, not YAMLError
+        return CodeStyleSource(path, [], "the frontmatter is not valid YAML")
+    patterns = meta.get("paths") if isinstance(meta, dict) else None
+    if not (isinstance(patterns, list) and patterns
+            and all(isinstance(p, str) and p.strip() for p in patterns)):
+        return CodeStyleSource(path, [], "no `paths` list in the frontmatter")
+    return CodeStyleSource(path, patterns, "")
+
+
+def code_style_sources() -> list[CodeStyleSource]:
+    """Every `.md` of the folder, the undeliverable ones included."""
+    return [_read_code_style(path) for path in sorted(CODE_STYLE_DIR.glob("*.md"))]
+
+
+def _extensions(patterns: list[str]) -> str:
+    """`**/*.ts` and `**/*.{js,mjs}` -> `.ts .js .mjs`; a pattern that names no
+    extension stands as it is."""
+    found: list[str] = []
+    for pattern in patterns:
+        braces = re.search(r"\.\{([^{}]+)\}$", pattern)
+        single = re.search(r"\.(\w+)$", pattern)
+        if braces:
+            found += [f".{ext.strip()}" for ext in braces.group(1).split(",")]
+        elif single:
+            found.append(f".{single.group(1)}")
+        else:
+            found.append(pattern)
+    return " ".join(dict.fromkeys(found))
+
+
+def code_style_pointer() -> str:
+    """The one line a session starts with; "" when there is no file to name.
+    The folder is written once, so the line grows by a name per language and
+    stays short wherever the engine stands."""
+    listed = "; ".join(f"{s.path.name} ({_extensions(s.patterns)})"
+                       for s in code_style_sources() if not s.problem)
+    if not listed:
+        return ""
+    return ("Code style: before writing or reviewing code, read the file for its language "
+            f"in `{CODE_STYLE_DIR.as_posix()}/`: {listed}. Written project rules win.")
+
+
+def code_style_paragraph() -> str:
+    """The same line as a paragraph of a client profile block."""
+    line = code_style_pointer()
+    return f"\n{line}\n" if line else ""
 
 
 def _read_json_tolerant(path: Path) -> tuple[dict[str, Any], str | None]:

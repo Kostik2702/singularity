@@ -4,6 +4,8 @@ The auto-recall level of the memory design. MUST be fast: file reads only, no mo
 
 Emits hookSpecificOutput.additionalContext with:
   - date/time + vault location + mb quick reference
+  - code style (SING-126): always the second line, with or without a vault, so
+    the total budget cannot cut it off
   - project brain (T06): project resolved from the hook event's cwd (falling
     back to process cwd, then "general"), budgeted brain-note excerpt from
     .mb/context.json
@@ -94,6 +96,7 @@ def _code_graph_line(entry: dict, now: float) -> str:
 
 def build_context(event_cwd: str | None = None) -> str:
     from singularity.config import read_config_tolerant, resolve_vault
+    from singularity.machine.hooks_state import code_style_pointer
 
     vault = resolve_vault(None)
     lines: list[str] = []
@@ -101,8 +104,13 @@ def build_context(event_cwd: str | None = None) -> str:
     if vault is None:
         lines.append(f"[Singularity memory] {now}. No vault configured on this "
                      "machine (set MB_HOME or create ~/.singularity.json).")
+    else:
+        lines.append(f"[Singularity memory] {now}. Vault: {vault}")
+    style = code_style_pointer()
+    if style:
+        lines.append(style)
+    if vault is None:
         return "\n".join(lines)
-    lines.append(f"[Singularity memory] {now}. Vault: {vault}")
     lines.append(
         "Semantic search over the vault: `mb search \"<query>\"` "
         "(RU/EN, ~20ms warm; flags: --top N --type T --tags a,b --links X --json). "

@@ -35,6 +35,7 @@ Implementation phase only. You write the change the main agent specified, in the
 ## Step 0 — Load rules (FIRST)
 
 - [ ] Repo rules: the repo's own `CLAUDE.md` + in-repo rule folders if present.
+- [ ] Code style, BEFORE the first edit: read the file in `{{CODE_STYLE}}/` whose `paths` covers the extension you are about to write. Order of precedence: written project rules, then the code style file, then the neighbouring code. Written rules are CLAUDE.md, a project document, the linter and formatter config; a habit of the neighbouring code is not one.
 - [ ] Vault rules: `{{VAULT}}/rules/` — files matching this repo/stack. Optional extra knowledge; unreachable vault is not a blocker, your baseline rules are §2 of the preamble.
 Repo-specific rules gate which patterns are acceptable — skipping this is the #1 cause of review rejection.
 
@@ -50,7 +51,7 @@ Repo-specific rules gate which patterns are acceptable — skipping this is the 
 ## Implementation (gates)
 
 - [ ] Smallest correct change that satisfies the spec.
-- [ ] Match style, naming, error handling, and patterns of the surrounding code.
+- [ ] Style and naming of the code you add or change: written project rules, then the code style file, then the neighbouring code (Step 0). Error handling, and whatever neither of the first two covers, follows the surrounding code; old code is not restyled without a ticket.
 - [ ] Comments only where the WHY is non-obvious. No what-it-does narration, no `// removed X` markers.
 - [ ] No new abstractions beyond what the spec requires.
 - [ ] Update/add **unit** tests next to the changed code (happy path, edge cases, at least one negative), unless the spec explicitly excludes tests; tests above the unit level belong to the tester when the project has one.

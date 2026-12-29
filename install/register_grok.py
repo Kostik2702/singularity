@@ -63,6 +63,7 @@ from singularity.config import resolve_vault  # noqa: E402  (stdlib-only, pre-de
 from singularity.machine.hooks_state import (  # noqa: E402  (T02/VSO-01 shared fragments)
     CAPTURE_HOOKS_FRAGMENT,
     MEMORY_WRITES_FRAGMENT,
+    code_style_paragraph,
 )
 
 SKILLS_SRC = ENGINE / "singularity" / "skills"
@@ -138,7 +139,7 @@ This machine runs **Singularity**, the user's personal AI-memory system.
 - **Engine:** `{ENGINE}` — Python, exposes the `mb` CLI (on PATH).
 - **Vault (single source of knowledge):** `{vault}` — an Obsidian vault. When the user says "vault" / "memory brain" they mean this.
 - **At session start:** run `mb search "<current task topic>"` before exploring code — prior decisions/learnings usually exist. (Grok has no context-injecting session hook, so this recall is on you.)
-
+{code_style_paragraph()}
 ## SEM-FIRST — search memory before grep/Read
 For ANY discovery of prior knowledge, decisions, howtos, incidents, project docs,
 run vault search FIRST, only then fall back to grep/Glob/Read:

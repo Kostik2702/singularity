@@ -10,6 +10,28 @@ is the repo-facing summary. Commit hashes refer to `master`.
 
 ---
 
+# Unreleased — code style rules reach whoever writes code
+
+The owner's code style remarks live in one place,
+`singularity/rules/code-style/typescript.md` (six rules for JavaScript and
+TypeScript), and every client gets them without being asked (SING-126).
+
+* The installer links each file of that folder into `~/.claude/rules/` (a copy
+  where links are impossible), so Claude Code loads it for matching files. Your
+  own file under the same name, and a copy you edited, are moved to a backup.
+* The second line of every session start, and the Codex, Gemini and Grok
+  profile blocks, name the file to read before writing or reviewing code. The
+  line is there without a vault too.
+* coder, tester, web-implementer and reviewer read it first. The order is:
+  written project rules, the code style file, the neighbouring code. A broken
+  rule in new or changed code is a MEDIUM review finding.
+* A new language is a new file in the folder. A file without `paths` is not
+  installed and the installer exits 1.
+* `mb uninstall` now removes the Codex block too, and its own files in
+  `~/.claude/rules/`.
+
+---
+
 # v0.19.0 — the code graph reads Java and Kotlin
 
 `mb code` now reads `.java` and `.kt` (issue #22: Android apps, mixed Java and

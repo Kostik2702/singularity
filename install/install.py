@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     stats = client.run_index(cfg, "rebuild")
     print(f"index: {stats}")
 
-    print("== Phase 4: Claude Code hooks + skills + agents ==")
+    print("== Phase 4: Claude Code hooks + skills + agents + code style ==")
     failures: list[str] = []
     import register_hooks
     if register_hooks.main() != 0:
@@ -159,6 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     import register_agents
     if register_agents.main() != 0:
         failures.append("register_agents")
+    import register_rules
+    if register_rules.main() != 0:
+        failures.append("register_rules")
 
     print("== Phase 4b: Codex profile + skills ==")
     import register_codex

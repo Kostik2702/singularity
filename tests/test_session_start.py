@@ -11,7 +11,7 @@ import time
 import pytest
 
 from singularity.hooks import session_start
-from singularity.machine.hooks_state import CAPTURE_HOOKS_FRAGMENT
+from singularity.machine.hooks_state import CAPTURE_HOOKS_FRAGMENT, code_style_pointer
 
 
 @pytest.fixture
@@ -227,6 +227,22 @@ def test_session_context_max_lines_truncates_total_output(monkeypatch, vault):
     ctx = session_start.build_context()
     assert len(ctx.splitlines()) <= 6      # budget + one truncation-note line
     assert "session_context_max_lines=5" in ctx
+
+
+# --- SING-126: the code style line is second whatever the vault says ----------------
+
+@pytest.mark.parametrize("state", ["none", "missing", "tight budget"])
+def test_code_style_line_is_second(monkeypatch, vault, state):
+    mb = vault / ".mb"; mb.mkdir(parents=True)
+    (mb / "config.json").write_text(json.dumps({"session_context_max_lines": 5}),
+                                    encoding="utf-8")
+    _resolve_to(monkeypatch, {"none": None, "missing": vault / "gone",
+                              "tight budget": vault}[state])
+
+    lines = session_start.build_context().splitlines()
+
+    assert lines[1] == code_style_pointer()
+    assert lines[1].startswith("Code style:")
 
 
 # --- T06: main() extracts event cwd from stdin --------------------------------------

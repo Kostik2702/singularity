@@ -32,6 +32,29 @@ A fifth, not textual: **a docstring plus a test next to the code** — for when 
 rule is about how that code gets written (`hooks must never use load_config`,
 `index readers resolve through index_files`). The test IS the delivery.
 
+## Code style: one folder, three paths
+
+`singularity/rules/code-style/<language>.md` holds the code style rules (SING-126,
+the owner's remarks). A new language is a new file there; no code changes. Each
+file carries `paths` in its frontmatter, and a file without a usable one is
+neither installed nor named: Claude Code would load it into every session.
+
+| Path | Who gets it | Where |
+|---|---|---|
+| `~/.claude/rules/singularity-code-style-<language>.md`, a link (else a copy) | Claude Code, when it touches a matching file | `install/register_rules.py` |
+| one line: which file to read before writing or reviewing code | every client at session start, and the Codex, Gemini and Grok blocks | `code_style_pointer()` in `singularity/machine/hooks_state.py` |
+| a first step: read the file for the language | coder, tester, web-implementer, reviewer | `{{CODE_STYLE}}` in `singularity/agents/<name>.md` |
+
+Limit of the first path: `paths` is matched against files of the session folder,
+so a file outside it does not load the rule. The other two paths cover that.
+
+The line is the second line of the SessionStart context, right after the date, so
+`session_context_max_lines` cannot cut it off, and it is there with no vault too.
+It is built from the folder, so it is NOT counted in the fragment ceiling below;
+its own limit is 300 characters without the folder path for the files shipped
+now, and it is never truncated. Codex and Grok blocks are written, as before,
+only when a vault is configured.
+
 ## Budget
 
 SessionStart is paid for in every session. The figure is not kept in prose: it

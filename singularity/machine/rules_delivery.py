@@ -74,6 +74,21 @@ DELIVERIES: list[tuple[str, str, Path, str]] = [
      ENGINE / "singularity" / "machine" / "hooks_state.py",
      "Work runs on tickets"),
 
+    # 2026-12-29, SING-126: the owner's code style remarks reach whoever writes or
+    # reviews code. The files are singularity/rules/code-style/; a fourth path,
+    # ~/.claude/rules, is install/register_rules.py.
+    ("code style is read before code is written", "SessionStart",
+     ENGINE / "singularity" / "hooks" / "session_start.py",
+     "lines.append(style)"),
+    ("code style is read before code is written", "agent",
+     AGENTS / "coder.md", "{{CODE_STYLE}}"),
+    ("code style is read before code is written", "agent",
+     AGENTS / "tester.md", "{{CODE_STYLE}}"),
+    ("code style is read before code is written", "agent",
+     AGENTS / "web-implementer.md", "{{CODE_STYLE}}"),
+    ("code style is read before code is written", "agent",
+     AGENTS / "reviewer.md", "{{CODE_STYLE}}"),
+
     # --- every subagent: preamble sections 1-2 are the mandatory minimum -----
     ("a claim of absence requires a control", "preamble §2", PREAMBLE,
      "is not evidence by itself"),

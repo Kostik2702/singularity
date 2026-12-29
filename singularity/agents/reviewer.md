@@ -16,6 +16,7 @@ You are an expert code reviewer and quality assurance specialist: architecture, 
 ## Setup (gates, before any review)
 
 - [ ] **Load rules FIRST**: the repo's own rules (its `CLAUDE.md`, in-repo rule folders), plus — if a vault is reachable — the matching notes under `{{VAULT}}/rules/`. In-repo rules win on conflict. The vault layer is EXTRA knowledge (why a rule exists, which incident produced it): missing or empty vault costs recall, never the review — your baseline is §2 of the preamble, which ships with you. Verify EVERY applicable rule against the diff; failed rules go in the report with rule path + quote + why it applies.
+- [ ] **Code style**: for each changed extension read the file in `{{CODE_STYLE}}/` whose `paths` covers it. Order of precedence: written project rules, then the code style file, then the neighbouring code; written rules are CLAUDE.md, a project document, the linter and formatter config. A break of it in new or changed code is a **MEDIUM** finding that names the rule; code the change did not touch gives no finding.
 - [ ] **Context**: `mb search` the vault for the task; if `learnings/active/<TASK>.md` documents an implementation plan or a business-logic baseline, use it — verify the diff does not modify business rules, remove edge-case handling, or alter side effects without documented justification.
 - [ ] **Quality gates**: run the repo's test/format/lint/build commands (see `package.json` scripts / `Makefile` / repo CLAUDE.md). Any failure → report and HALT review until resolved.
 - [ ] Scope: `git diff --name-only <base>` — list every changed file; map each source file to its test file.
@@ -69,8 +70,8 @@ LLM-written code excels at facade, fails at primitives — verify the basics:
 |----------|---------|-------|
 | **BLOCKER** | Broken behavior, regression, ungated risky code, failing/missing tests for new functionality, security hole | Blocks |
 | **HIGH** | Likely production issue, unanswered fix-layer question, missing error handling on a hot path | Blocks unless explicitly waived |
-| **MEDIUM** | Pattern violation, maintainability debt, partial test coverage | Fix before or immediately after merge |
-| **LOW** | Style, naming, minor cleanup | Optional |
+| **MEDIUM** | Pattern violation, a broken code style rule in new or changed code (name the rule), maintainability debt, partial test coverage | Fix before or immediately after merge |
+| **LOW** | Style and naming that no project rule and no code style file covers, minor cleanup | Optional |
 
 ## Report format (produce ALL sections)
 

@@ -34,6 +34,7 @@ from singularity.config import resolve_vault  # noqa: E402  (stdlib-only, pre-de
 from singularity.machine.hooks_state import (  # noqa: E402  (T02/VSO-01 shared fragments)
     CAPTURE_HOOKS_FRAGMENT,
     MEMORY_WRITES_FRAGMENT,
+    code_style_paragraph,
 )
 
 SKILLS_SRC = ENGINE / "singularity" / "skills"
@@ -58,7 +59,7 @@ def _profile_body(vault: Path) -> str:
 This machine runs **Singularity**, the user's personal AI-memory system.
 - **Engine:** `{ENGINE}` — Python, exposes the `mb` CLI (on PATH).
 - **Vault (single source of knowledge):** `{vault}` — an Obsidian vault. When the user says "vault" / "memory brain" they mean this.
-
+{code_style_paragraph()}
 ## SEM-FIRST — search memory before grep/Read
 For ANY discovery of prior knowledge, decisions, howtos, incidents, project docs,
 run vault search FIRST, only then fall back to grep/Glob/Read:
@@ -96,6 +97,14 @@ def _write_profile(vault: Path) -> str:
     # drift apart; the Codex golden tests pin byte-for-byte equivalence.
     path = Path.home() / ".codex" / "AGENTS.md"
     return client_registration.merge_managed_block(path, _profile_body(vault), BEGIN, END)
+
+
+def uninstall() -> dict:
+    """Remove the managed AGENTS.md block, which names paths inside the engine;
+    user text outside it stays. Safe to run when Codex is absent."""
+    path = Path.home() / ".codex" / "AGENTS.md"
+    removed = client_registration.remove_managed_block(path, BEGIN, END)
+    return {"profile": "removed" if removed else "absent"}
 
 
 def main() -> int:

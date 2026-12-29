@@ -508,6 +508,13 @@ def cmd_uninstall(cfg, _args) -> int:
     print(f"grok: profile {k['profile']}, {k['hooks']} hook(s) removed, "
           f"{k['skills_removed']} skill link(s) removed, {k['skills_kept']} kept (foreign)")
 
+    # Codex: only the managed AGENTS.md block — it names files of this engine
+    print(f"codex: profile {_load('register_codex').uninstall()['profile']}")
+
+    # Code style rules in ~/.claude/rules: ours only, the folder stays
+    r = _load("register_rules").uninstall()
+    print(f"code style: {r['removed']} rule file(s) removed, {r['kept']} kept (not ours)")
+
     # PATH registration (issue #15): only the links that resolve back into this
     # engine, and only the PATH entry we added — a foreign `~/.local/bin/mb` or
     # someone else's PATH entry is reported and kept.

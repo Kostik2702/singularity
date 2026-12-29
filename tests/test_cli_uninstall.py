@@ -124,3 +124,26 @@ def test_uninstall_reports_grok_absent_cleanly(home, capsys):
     rc = cli.main(["uninstall"])
     assert rc == 0
     assert "grok: profile absent" in capsys.readouterr().out
+
+
+# --- SING-126: the Codex block and the code style rules -------------------------
+
+def test_uninstall_removes_the_codex_block_and_our_rules_twice(home, capsys):
+    codex = home / ".codex" / "AGENTS.md"
+    codex.parent.mkdir()
+    codex.write_text(
+        "# mine\n\n<!-- SINGULARITY:BEGIN (managed by install/register_codex.py — edits below "
+        "are overwritten) -->\nrules path\n<!-- SINGULARITY:END -->\n", encoding="utf-8")
+    rules = home / ".claude" / "rules"
+    rules.mkdir(parents=True)
+    engine = pathlib.Path(__file__).resolve().parents[1]
+    link = rules / "singularity-code-style-typescript.md"
+    link.symlink_to(engine / "singularity" / "rules" / "code-style" / "typescript.md")
+
+    assert cli.main(["uninstall"]) == 0
+    assert cli.main(["uninstall"]) == 0
+
+    out = capsys.readouterr().out
+    assert "codex: profile removed" in out and "codex: profile absent" in out
+    assert codex.read_text(encoding="utf-8") == "# mine\n"
+    assert not link.is_symlink() and rules.is_dir()
