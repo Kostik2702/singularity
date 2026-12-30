@@ -61,6 +61,17 @@ def _write_record(dest: Path, record: dict) -> None:
         (dest / RECORD).unlink(missing_ok=True)
 
 
+def _plain(target: str | None) -> str | None:
+    """A link target without the prefix Windows' os.readlink leaves on it. Not
+    realpath: that follows the whole chain, and a user's link leading to one of
+    ours would pass for ours."""
+    if target is None:
+        return None
+    if target.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + target[8:]
+    return target.removeprefix("\\\\?\\")
+
+
 def _describe(path: Path) -> dict:
     """What stands at `path` now, in the record's vocabulary."""
     if path.is_symlink():
@@ -72,9 +83,10 @@ def _is_ours(path: Path, entry: dict) -> bool:
     """A link into this engine's folder (dangling included) or exactly what the
     record says we put there."""
     if path.is_symlink():
-        target = os.readlink(path)
+        target = _plain(os.readlink(path))
         folder = (path.parent / target).parent.resolve()
-        return folder == hooks_state.CODE_STYLE_DIR.resolve() or target == entry.get("link")
+        return (folder == hooks_state.CODE_STYLE_DIR.resolve()
+                or target == _plain(entry.get("link")))
     return "sha256" in entry and _digest(path) == entry["sha256"]
 
 

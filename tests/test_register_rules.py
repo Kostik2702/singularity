@@ -7,6 +7,7 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -168,6 +169,47 @@ def test_uninstall_takes_only_what_is_ours(home, source, kind, removed):
     assert (_rules(home) / "my-rules.md").exists()
     assert not (_rules(home) / register_rules.RECORD).exists()
     assert (source / "typescript.md").exists()
+
+
+def _prefixed_readlink(monkeypatch):
+    """Answer like Windows does. Only the installer's `os` is replaced: resolve()
+    calls os.readlink itself on POSIX and must keep getting real answers."""
+    real = os.readlink
+    monkeypatch.setattr(register_rules, "os",
+                        SimpleNamespace(readlink=lambda path: "\\\\?\\" + real(path)))
+
+
+@pytest.mark.parametrize("kind, removed", [
+    ("link to a source", True),
+    ("dangling link into the engine", True),
+    ("foreign link", False),
+])
+def test_a_prefixed_link_target_is_judged_like_a_plain_one(home, source, monkeypatch,
+                                                           kind, removed):
+    path = _plant(home, source, kind, NAME)
+    _prefixed_readlink(monkeypatch)
+
+    assert register_rules.uninstall() == {"removed": int(removed), "kept": int(not removed)}
+    assert os.path.lexists(path) is not removed
+
+
+@pytest.mark.parametrize("recorded", ["", "\\\\?\\"])
+def test_a_recorded_link_is_recognised_with_and_without_the_prefix(home, source, monkeypatch,
+                                                                   recorded):
+    path = _plant(home, source, "foreign link", NAME)
+    register_rules._write_record(_rules(home), {NAME: {"link": recorded + os.readlink(path)}})
+    _prefixed_readlink(monkeypatch)
+
+    assert register_rules.uninstall() == {"removed": 1, "kept": 0}
+
+
+@pytest.mark.parametrize("raw, plain", [
+    ("\\\\?\\C:\\engine\\a.md", "C:\\engine\\a.md"),
+    ("\\\\?\\UNC\\server\\share\\a.md", "\\\\server\\share\\a.md"),
+    ("../engine/a.md", "../engine/a.md"),
+])
+def test_the_windows_prefix_is_taken_off_a_link_target(raw, plain):
+    assert register_rules._plain(raw) == plain
 
 
 def test_uninstall_keeps_the_folder_and_is_quiet_without_one(home, source):
