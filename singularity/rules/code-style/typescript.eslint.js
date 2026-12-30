@@ -26,6 +26,21 @@ const YES_NO_NAME = {
   prefix: ['is', 'has', 'can', 'should', 'IS_', 'HAS_', 'CAN_', 'SHOULD_'],
 };
 
+// a name padded to differ from its neighbour; a lone `_` and `_unused` stay
+const PADDED = '[name=/.[_$]$/]';
+const DECLARED_NAMES = [
+  'Identifier.id',
+  'Identifier.params',
+  'TSParameterProperty > Identifier.parameter',
+  'AssignmentPattern > Identifier.left',
+  'RestElement > Identifier.argument',
+  'ObjectPattern > Property > Identifier.value',
+  'ArrayPattern > Identifier.elements',
+  'CatchClause > Identifier.param',
+  ':matches(ImportSpecifier, ImportDefaultSpecifier, ImportNamespaceSpecifier) > Identifier.local',
+  ':matches(PropertyDefinition, MethodDefinition)[computed=false] > .key',
+];
+
 const DECLARATIONS = ['const', 'let', 'var'];
 const BLOCKS = ['if', 'for', 'while', 'do', 'switch', 'try'];
 const CONDITIONAL = ':matches(IfStatement, WhileStatement, DoWhileStatement, ForStatement, ConditionalExpression)';
@@ -48,6 +63,10 @@ const RESTRICTED_SYNTAX = [
     selector:
       ':matches(TSFunctionType, TSConstructorType, TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSEmptyBodyFunctionExpression, TSDeclareFunction)' +
       ' > :matches(Identifier.params[name=/^[^ixyt_]$/], RestElement.params[argument.name=/^[^ixyt_]$/])',
+  },
+  {
+    message: '9: give the name a word of its own, not a trailing _ or $',
+    selector: DECLARED_NAMES.map((declared) => `${declared}${PADDED}`).join(', '),
   },
   {
     message: '11: await before the condition',
@@ -143,6 +162,7 @@ export default [
       '@typescript-eslint/no-non-null-assertion': 'error',
       eqeqeq: ['error', 'always'],
       'no-negated-condition': 'error',
+      'object-shorthand': ['error', 'properties'],
 
       // rules 7, 8, 9, 11, 12, 13, 16 and 21
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
@@ -153,6 +173,8 @@ export default [
     files: ['**/*.{ts,tsx,mts,cts}'],
     languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true } },
     rules: {
+      // rule 1
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       '@typescript-eslint/naming-convention': [
         'error',
         { selector: ['variable', 'parameter'], ...YES_NO_NAME },

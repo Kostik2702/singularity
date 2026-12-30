@@ -33,6 +33,11 @@ TypeScript), and every client gets them without being asked (SING-126).
   feature, task, bug, chore and any other ticket with `owns` (epic excepted),
   and `mb board move ID done` refuses those tickets with `no_style`
   (`--force-reason` bypasses it). Tickets already in progress are no exception.
+* TypeScript rules 7, 8, 9, 18, 20 and 21 now also close `...rest` and a bare
+  value in a variable, a yes/no name on other values, a trailing `_` or `$`,
+  the place of a comment, tables of test cases and `{ id: id }`. The ESLint
+  setup now catches a `type` for an object, the trailing `_` or `$` and
+  `{ id: id }` (SING-135).
 * A new language is a new file in the folder. A file without `paths` is not
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in

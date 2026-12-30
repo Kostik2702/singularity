@@ -124,18 +124,22 @@ export function createSync(store: Store) {
 No bare `true`, `false` or `undefined` among several arguments. At most three parameters, the context of rule 6 included; beyond that, one object with a named type. A single flag argument is fine: `setOpen(true)`. A function of a library or of the browser is called the way it was written: `classList.toggle('a', true)`.
 Why: in `open(next, false, true)` nobody can tell what `true` means.
 Bad: `open(next, false, true);`. Good: `open(next, { isQuiet: true });`.
+`...rest` does not get round the limit of three. A bare value put into a variable just for the call is still bare: make it a field.
+Bad: `const SMALL_STEP = false; move(point, key, SMALL_STEP);`. Good: `move(point, key, { isLarge: false });`.
 
 ## 8. A yes/no name asks a question
-A boolean variable, parameter or field, and a function that answers yes or no, starts with `is`, `has`, `can` or `should`. A name somebody else chose stays: an HTML attribute (`disabled`, `checked`), a library property, `ok` of a result as in `Response.ok`, a field of a saved file or of a foreign API. An action that also reports whether it worked keeps its verb. A hook asks after `use`: `useIsOpen`.
+A boolean variable, parameter or field, and a function that answers yes or no, starts with `is`, `has`, `can` or `should`. A name somebody else chose stays: an HTML attribute (`disabled`, `checked`), a library property, `ok` of a result as in `Response.ok`, a field of a saved file or of a foreign API. An action that also reports whether it worked keeps its verb. A hook asks after `use`: `useIsOpen`. Nothing else takes these words: a list, a string, an element or a function that checks and returns nothing is named otherwise. A test helper that only checks starts with `expect`.
 Why: `owed` or `kept` reads as a verb in the past tense.
 Bad: `let owed = false;`. Good: `let isSchemaOwed = false;`.
 Bad: `if (hasRemovedContract(id))` for a call that deletes. Good: `if (removeContract(id))`.
+Bad: `const isVisible = ['Logout'];`. Good: `const visible = ['Logout'];`.
 
 ## 9. Names are whole words
-The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. So is a parameter of a function type. A one-letter name of a library is imported under a word: `import * as zod`.
+The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. So is a parameter of a function type. A one-letter name of a library is imported under a word: `import * as zod`. A name does not end in `_` or `$` to differ from a neighbour: give it a word of its own.
 Why: in a chain of `(r) => …` and `(c) => …` the reader has to remember what each letter stands for.
 Bad: `responses.filter((r) => isFailure(r));`. Good: `responses.filter((response) => isFailure(response));`.
 Bad: `type Run = (c: Contract) => void;`. Good: `type Run = (contract: Contract) => void;`.
+Bad: `const world_ = open();`. Good: `const reopenedWorld = open();`.
 
 ## 10. A number has a name
 Every number except -1, 0, 1 and 2 is a constant, and a quantity carries its unit: `delayMs`, `WIDTH_PX`, `LIMIT_BYTES`. Tests keep literal numbers, like the strings of rule 2.
@@ -205,7 +209,7 @@ Why: `'../../../common/x'` does not say where it leads, and moving the file brea
 Bad: `import { formatDate } from '../../common/format';`. Good: `import { formatDate } from '@/common/format';`.
 
 ## 18. A comment says why
-A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
+A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A comment about a function stands above that function, not above a type next to it. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
 Why: a task number tells the reader nothing, and a retelling drifts away from the code.
 Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // the server counts attempts from one`.
 
@@ -225,8 +229,9 @@ if (entry === undefined) {
 ```
 
 ## 20. A test checks one behaviour
-A test body has up to 40 lines and up to ten checks, with a blank line between arrange, act and assert; a shared setup is a named function.
+A test body has up to 40 lines and up to ten checks, with a blank line between arrange, act and assert; a shared setup is a named function, and a helper that several test files need lives in one shared module. In a table of cases `it.each` with one `%s` in the title takes rows `[name, { … }]`; when the title shows several fields, use a list of objects and a loop with a template title. Compare the values as one object whose fields say what they are.
 Why: when a test with twenty checks fails, nobody can tell what broke.
+Bad: `expect([count, isShown]).toEqual([2, false]);`. Good: `expect({ nodeCount, isDialogShown }).toEqual({ nodeCount: 2, isDialogShown: false });`.
 ```ts
 // Bad: two behaviours in one test
 it('creates a schema', async () => {
@@ -262,6 +267,7 @@ Why: each is a habit with two spellings, and one of them is enough.
 - `===`, never `==`. Bad: `count == 0;`. Good: `count === 0;`.
 - In `if … else` and a ternary the direct condition comes first, not its negation. Bad: `!isReady ? wait() : start();`. Good: `isReady ? start() : wait();`.
 - Imports go in groups: libraries, then `@/`, then `./`.
+- A field named like its value is written short. Bad: `{ id: id }`. Good: `{ id }`.
 - A `switch` handles every variant of its value.
 - A loop or a named function instead of `reduce`. Bad: `rows.reduce(addRow, table);`. Good: `withRows(table, rows);`.
 - An error class declares its fields. Bad: `Object.assign(new Error(message), { code });`. Good: `new SaveError(message, code);`.
@@ -269,5 +275,5 @@ Why: each is a habit with two spellings, and one of them is enough.
 
 ## What ESLint checks
 The numbers above are defaults: a project may set its own in its linter; the length limit of rule 6 does not apply to `describe` and `it`, a test has its own (rule 20).
-No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 and 2, the three-part limit of rule 4, the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments (18), the length and checks of a test (20), import groups, and error fields added other than by `Object.assign` (21).
+No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 (beyond `interface` for an object) and 2, the three-part limit of rule 4, a bare value held in a variable or hidden in `...rest` (7), a yes/no name on a value that is not yes/no (8: needs types and a rule of your own), the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments and their place (18), the length and checks of a test, its table of cases and helpers repeated across files (20), import groups, and error fields added other than by `Object.assign` (21).
 The ready setup is `typescript.eslint.js` next to this file in the engine.
