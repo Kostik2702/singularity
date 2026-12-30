@@ -49,6 +49,9 @@ TypeScript), and every client gets them without being asked (SING-126).
   names, a comment from a capital letter with names in backquotes, test titles
   in English from a small letter without task numbers. The ESLint setup checks
   the capital letter and the test file length (SING-138).
+* TypeScript rule 3 adds: blank lines around a function, class, interface,
+  enum or type of several lines at the top level of a module, exported or not;
+  overload signatures stay together. The ESLint setup checks it (SING-140).
 * A new language is a new file in the folder. A file without `paths` is not
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in

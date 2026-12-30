@@ -50,6 +50,20 @@ const CALL_WITH_BODY =
 const BODY_CALL =
   `ExpressionStatement:has(> ${CALL_WITH_BODY}), ExpressionStatement:has(> AwaitExpression:has(> ${CALL_WITH_BODY}))`;
 const BODY_CALL_BLOCK = { selector: BODY_CALL, lineMode: 'multiline' };
+
+// A declaration at the top level of a module, with `export` or without (rule 3)
+function atTopLevel(kinds) {
+  return `Program > ${kinds}, Program > :matches(ExportNamedDeclaration, ExportDefaultDeclaration):has(> ${kinds})`;
+}
+
+const DECLARATION_BLOCK = {
+  selector: atTopLevel(
+    ':matches(FunctionDeclaration, TSDeclareFunction, ClassDeclaration, TSInterfaceDeclaration, TSEnumDeclaration)',
+  ),
+};
+const TYPE_BLOCK = { selector: atTopLevel('TSTypeAliasDeclaration'), lineMode: 'multiline' };
+const OVERLOAD = { selector: atTopLevel('TSDeclareFunction') };
+const FUNCTION = { selector: atTopLevel(':matches(FunctionDeclaration, TSDeclareFunction)') };
 const CONDITIONAL = ':matches(IfStatement, WhileStatement, DoWhileStatement, ForStatement, ConditionalExpression)';
 
 // Each message starts with the number of its rule: one ESLint rule carries several of them
@@ -133,6 +147,10 @@ export default [
         { blankLine: 'always', prev: BLOCKS, next: '*' },
         { blankLine: 'always', prev: '*', next: BODY_CALL_BLOCK },
         { blankLine: 'always', prev: BODY_CALL_BLOCK, next: '*' },
+        { blankLine: 'always', prev: '*', next: [DECLARATION_BLOCK, TYPE_BLOCK] },
+        { blankLine: 'always', prev: [DECLARATION_BLOCK, TYPE_BLOCK], next: '*' },
+        // The last entry that matches wins: the signatures of one function stay together
+        { blankLine: 'any', prev: OVERLOAD, next: FUNCTION },
       ],
       complexity: ['error', LIMIT.complexity],
       'max-depth': ['error', LIMIT.depth],
