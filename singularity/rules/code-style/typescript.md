@@ -132,9 +132,10 @@ Bad: `let owed = false;`. Good: `let isSchemaOwed = false;`.
 Bad: `if (hasRemovedContract(id))` for a call that deletes. Good: `if (removeContract(id))`.
 
 ## 9. Names are whole words
-The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. A one-letter name of a library is imported under a word: `import * as zod`.
+The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. So is a parameter of a function type. A one-letter name of a library is imported under a word: `import * as zod`.
 Why: in a chain of `(r) => …` and `(c) => …` the reader has to remember what each letter stands for.
 Bad: `responses.filter((r) => isFailure(r));`. Good: `responses.filter((response) => isFailure(response));`.
+Bad: `type Run = (c: Contract) => void;`. Good: `type Run = (contract: Contract) => void;`.
 
 ## 10. A number has a name
 Every number except -1, 0, 1 and 2 is a constant, and a quantity carries its unit: `delayMs`, `WIDTH_PX`, `LIMIT_BYTES`. Tests keep literal numbers, like the strings of rule 2.
@@ -204,7 +205,7 @@ Why: `'../../../common/x'` does not say where it leads, and moving the file brea
 Bad: `import { formatDate } from '../../common/format';`. Good: `import { formatDate } from '@/common/format';`.
 
 ## 18. A comment says why
-A comment gives the reason the code cannot state: up to three lines, in English unless a written project rule says otherwise, without task or requirement numbers. Names say what the code does: a comment that repeats it is deleted, not translated.
+A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
 Why: a task number tells the reader nothing, and a retelling drifts away from the code.
 Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // the server counts attempts from one`.
 

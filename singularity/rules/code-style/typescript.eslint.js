@@ -44,6 +44,12 @@ const RESTRICTED_SYNTAX = [
       'FunctionDeclaration[returnType.typeAnnotation.type="TSBooleanKeyword"]:not([id.name=/^(is|has|can|should)[A-Z]/])',
   },
   {
+    message: '9: name the parameter with a whole word',
+    selector:
+      ':matches(TSFunctionType, TSConstructorType, TSMethodSignature, TSCallSignatureDeclaration, TSConstructSignatureDeclaration, TSEmptyBodyFunctionExpression, TSDeclareFunction)' +
+      ' > :matches(Identifier.params[name=/^[^ixyt_]$/], RestElement.params[argument.name=/^[^ixyt_]$/])',
+  },
+  {
     message: '11: await before the condition',
     selector: `${CONDITIONAL} > .test AwaitExpression, ${CONDITIONAL} > AwaitExpression.test`,
   },
@@ -138,7 +144,7 @@ export default [
       eqeqeq: ['error', 'always'],
       'no-negated-condition': 'error',
 
-      // rules 7, 8, 11, 12, 13, 16 and 21
+      // rules 7, 8, 9, 11, 12, 13, 16 and 21
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
     },
   },
