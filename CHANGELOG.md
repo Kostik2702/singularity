@@ -38,6 +38,12 @@ TypeScript), and every client gets them without being asked (SING-126).
   the place of a comment, tables of test cases and `{ id: id }`. The ESLint
   setup now catches a `type` for an object, the trailing `_` or `$` and
   `{ id: id }` (SING-135).
+* TypeScript rules 3, 9, 11, 18 and 21 add: blank lines around a call of several
+  lines with a function body, no letter with a number as a name, no comma
+  operator, `return void act()`, two declarations in one statement or bare last
+  `return;`, a comment of several lines on lines of its own, templates instead of
+  `+` and conversions by name. The ESLint setup checks all but the names and the
+  comment shape (SING-136).
 * A new language is a new file in the folder. A file without `paths` is not
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in

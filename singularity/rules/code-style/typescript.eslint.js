@@ -43,6 +43,12 @@ const DECLARED_NAMES = [
 
 const DECLARATIONS = ['const', 'let', 'var'];
 const BLOCKS = ['if', 'for', 'while', 'do', 'switch', 'try'];
+// a call statement that carries a function body: with several lines it is a block too (rule 3)
+const CALL_WITH_BODY =
+  'CallExpression:has(> :matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"])';
+const BODY_CALL =
+  `ExpressionStatement:has(> ${CALL_WITH_BODY}), ExpressionStatement:has(> AwaitExpression:has(> ${CALL_WITH_BODY}))`;
+const BODY_CALL_BLOCK = { selector: BODY_CALL, lineMode: 'multiline' };
 const CONDITIONAL = ':matches(IfStatement, WhileStatement, DoWhileStatement, ForStatement, ConditionalExpression)';
 
 // each message starts with the number of its rule: one ESLint rule carries several of them
@@ -74,7 +80,7 @@ const RESTRICTED_SYNTAX = [
   },
   {
     message: '11: use braces or a named function',
-    selector: 'ArrowFunctionExpression > UnaryExpression[operator="void"].body',
+    selector: ':matches(ArrowFunctionExpression, ReturnStatement) > UnaryExpression[operator="void"]',
   },
   {
     message: '12: add the field with an if',
@@ -124,6 +130,8 @@ export default [
         { blankLine: 'any', prev: DECLARATIONS, next: DECLARATIONS },
         { blankLine: 'always', prev: '*', next: [...BLOCKS, 'return'] },
         { blankLine: 'always', prev: BLOCKS, next: '*' },
+        { blankLine: 'always', prev: '*', next: BODY_CALL_BLOCK },
+        { blankLine: 'always', prev: BODY_CALL_BLOCK, next: '*' },
       ],
       complexity: ['error', LIMIT.complexity],
       'max-depth': ['error', LIMIT.depth],
@@ -149,6 +157,10 @@ export default [
       'no-multi-assign': 'error',
       'no-return-assign': ['error', 'always'],
       'no-cond-assign': ['error', 'always'],
+      // a comma operator in parentheses is still two actions on one line
+      'no-sequences': ['error', { allowInParentheses: false }],
+      'one-var': ['error', 'never'],
+      'no-useless-return': 'error',
       // every line counts, blank ones and comments too: the reader scrolls through all of them
       'max-lines': ['error', { max: LIMIT.fileLines }],
 
@@ -163,6 +175,8 @@ export default [
       eqeqeq: ['error', 'always'],
       'no-negated-condition': 'error',
       'object-shorthand': ['error', 'properties'],
+      'prefer-template': 'error',
+      'no-implicit-coercion': ['error', { boolean: true, number: true, string: true }],
 
       // rules 7, 8, 9, 11, 12, 13, 16 and 21
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],

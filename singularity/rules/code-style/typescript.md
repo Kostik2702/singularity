@@ -47,7 +47,7 @@ if (command.type === COMMAND.addNode) {
 ```
 
 ## 3. Blank lines between logical parts, braces on every `if`
-Leave a blank line after a block of declarations, before and after an `if` with its `else`, a loop, a `switch` and a `try`, and before `return`; keep consecutive declarations together; do the same inside nested blocks.
+Leave a blank line after a block of declarations, before and after an `if` with its `else`, a loop, a `switch` and a `try`, and before `return`; keep consecutive declarations together; do the same inside nested blocks. A call of several lines that carries a function body (`it`, an effect, `await act(...)`) is a block too: a blank line on both sides, and the comment above it stays with it.
 Why: the steps of the logic are seen at a glance, and a statement added to an `if` cannot fall outside it.
 ```ts
 // Bad
@@ -135,11 +135,12 @@ Bad: `if (hasRemovedContract(id))` for a call that deletes. Good: `if (removeCon
 Bad: `const isVisible = ['Logout'];`. Good: `const visible = ['Logout'];`.
 
 ## 9. Names are whole words
-The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. So is a parameter of a function type. A one-letter name of a library is imported under a word: `import * as zod`. A name does not end in `_` or `$` to differ from a neighbour: give it a word of its own.
+The only one-letter names are `i`, `x`, `y`, `t` (translate) and `_` for a value nobody needs. A type parameter is a word too: `Value`, not `T`. So is a parameter of a function type. A one-letter name of a library is imported under a word: `import * as zod`. A name does not end in `_` or `$` to differ from a neighbour: give it a word of its own. A letter with a number says nothing (`s1` → `afterEdit`); it stays only where it repeats an identifier of the data in the same file: `const e1 = find('e1')`.
 Why: in a chain of `(r) => …` and `(c) => …` the reader has to remember what each letter stands for.
 Bad: `responses.filter((r) => isFailure(r));`. Good: `responses.filter((response) => isFailure(response));`.
 Bad: `type Run = (c: Contract) => void;`. Good: `type Run = (contract: Contract) => void;`.
 Bad: `const world_ = open();`. Good: `const reopenedWorld = open();`.
+Bad: `const t0 = performance.now();`. Good: `const startedAt = performance.now();`.
 
 ## 10. A number has a name
 Every number except -1, 0, 1 and 2 is a constant, and a quantity carries its unit: `delayMs`, `WIDTH_PX`, `LIMIT_BYTES`. Tests keep literal numbers, like the strings of rule 2.
@@ -147,7 +148,7 @@ Why: `code === 34` makes sense only with a comment.
 Bad: `setTimeout(save, 5000);`. Good: `const SAVE_DELAY_MS = 5000;` at the top of the file, then `setTimeout(save, SAVE_DELAY_MS);`.
 
 ## 11. One line, one action
-An assignment, an `await` and a check stand on lines of their own: no `a = b = value`, no assignment inside an expression or a `return`, no `await` inside a condition, no `() => void act()` (use an arrow with braces or a named function).
+An assignment, an `await` and a check stand on lines of their own: no `a = b = value`, no assignment inside an expression or a `return`, no `await` inside a condition, no `() => void act()` (use an arrow with braces or a named function), no `return void act()`, no comma operator (`() => (stop(), save())`), one declaration per statement (not `const x = 1, y = 2;`), no bare `return;` at the end of a function.
 Why: in `if (isHeld && !(await isSettled(current)))` a wait is hidden.
 Bad: `if (!(await saveDraft(draft))) { return; }`. Good: `const isDraftSaved = await saveDraft(draft);` before the `if`.
 
@@ -209,7 +210,7 @@ Why: `'../../../common/x'` does not say where it leads, and moving the file brea
 Bad: `import { formatDate } from '../../common/format';`. Good: `import { formatDate } from '@/common/format';`.
 
 ## 18. A comment says why
-A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A comment about a function stands above that function, not above a type next to it. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
+A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A comment about a function stands above that function, not above a type next to it. A comment of several lines opens and closes on lines of its own. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
 Why: a task number tells the reader nothing, and a retelling drifts away from the code.
 Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // the server counts attempts from one`.
 
@@ -264,7 +265,7 @@ it('reads a new schema back', async () => {
 
 ## 21. Small things, one hand
 Why: each is a habit with two spellings, and one of them is enough.
-- `===`, never `==`. Bad: `count == 0;`. Good: `count === 0;`.
+- `===`, never `==`. Bad: `count == 0;`. Good: `count === 0;`. A text is put together with a template, not with `+`: Bad: `dir + '/a';`. Good: `` `${dir}/a`; ``. A value is converted by name: `Boolean(value)`, `Number(text)`, not `!!value`, `+text`.
 - In `if … else` and a ternary the direct condition comes first, not its negation. Bad: `!isReady ? wait() : start();`. Good: `isReady ? start() : wait();`.
 - Imports go in groups: libraries, then `@/`, then `./`.
 - A field named like its value is written short. Bad: `{ id: id }`. Good: `{ id }`.
@@ -275,5 +276,5 @@ Why: each is a habit with two spellings, and one of them is enough.
 
 ## What ESLint checks
 The numbers above are defaults: a project may set its own in its linter; the length limit of rule 6 does not apply to `describe` and `it`, a test has its own (rule 20).
-No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 (beyond `interface` for an object) and 2, the three-part limit of rule 4, a bare value held in a variable or hidden in `...rest` (7), a yes/no name on a value that is not yes/no (8: needs types and a rule of your own), the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments and their place (18), the length and checks of a test, its table of cases and helpers repeated across files (20), import groups, and error fields added other than by `Object.assign` (21).
+No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 (beyond `interface` for an object) and 2, the three-part limit of rule 4, a bare value held in a variable or hidden in `...rest` (7), a yes/no name on a value that is not yes/no (8: needs types and a rule of your own), the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter and a letter with a number (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments, their place and the shape of one of several lines (18), the length and checks of a test, its table of cases and helpers repeated across files (20), import groups, and error fields added other than by `Object.assign` (21).
 The ready setup is `typescript.eslint.js` next to this file in the engine.
