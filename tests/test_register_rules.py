@@ -173,10 +173,12 @@ def test_uninstall_takes_only_what_is_ours(home, source, kind, removed):
 
 def _prefixed_readlink(monkeypatch):
     """Answer like Windows does. Only the installer's `os` is replaced: resolve()
-    calls os.readlink itself on POSIX and must keep getting real answers."""
+    calls os.readlink itself on POSIX and must keep getting real answers.
+    A real Windows readlink already carries the prefix, so it is put on only once."""
     real = os.readlink
     monkeypatch.setattr(register_rules, "os",
-                        SimpleNamespace(readlink=lambda path: "\\\\?\\" + real(path)))
+                        SimpleNamespace(
+                            readlink=lambda path: "\\\\?\\" + real(path).removeprefix("\\\\?\\")))
 
 
 @pytest.mark.parametrize("kind, removed", [
@@ -197,7 +199,8 @@ def test_a_prefixed_link_target_is_judged_like_a_plain_one(home, source, monkeyp
 def test_a_recorded_link_is_recognised_with_and_without_the_prefix(home, source, monkeypatch,
                                                                    recorded):
     path = _plant(home, source, "foreign link", NAME)
-    register_rules._write_record(_rules(home), {NAME: {"link": recorded + os.readlink(path)}})
+    target = os.readlink(path).removeprefix("\\\\?\\")  # Windows puts it on by itself
+    register_rules._write_record(_rules(home), {NAME: {"link": recorded + target}})
     _prefixed_readlink(monkeypatch)
 
     assert register_rules.uninstall() == {"removed": 1, "kept": 0}
