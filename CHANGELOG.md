@@ -44,6 +44,11 @@ TypeScript), and every client gets them without being asked (SING-126).
   `return;`, a comment of several lines on lines of its own, templates instead of
   `+` and conversions by name. The ESLint setup checks all but the names and the
   comment shape (SING-136).
+* TypeScript rules 15, 18 and 20 add: a test file up to 1000 lines, a folder
+  of one theme with up to 20 code files and no folder name repeated in file
+  names, a comment from a capital letter with names in backquotes, test titles
+  in English from a small letter without task numbers. The ESLint setup checks
+  the capital letter and the test file length (SING-138).
 * A new language is a new file in the folder. A file without `paths` is not
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in

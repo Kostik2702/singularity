@@ -109,7 +109,7 @@ Why: the body shows what happens, and each handler can be read and tested alone.
 // Bad
 export function createSync(store: Store) {
   let timer = 0;
-  return { save: () => { /* forty lines using timer */ }, load: () => { /* forty more */ } };
+  return { save: () => { /* Forty lines using timer */ }, load: () => { /* Forty more */ } };
 }
 
 // Good
@@ -195,7 +195,7 @@ export function RowActions({ actions }: RowActionsProps) {
 ```
 
 ## 15. A file has one job
-A file has up to 300 lines, blank lines and comments included, and one component; a longer one becomes a folder of files by meaning with an `index.ts` that exports what the file did. Tests and type files have no line limit. Do not split just to fit a number.
+A file has up to 300 lines, blank lines and comments included, and one component; a longer one becomes a folder of files by meaning with an `index.ts` that exports what the file did. A test file has up to 1000 lines, a longer one is split by theme; type files have no line limit. Do not split just to fit a number. A folder holds one theme too: up to 20 code files directly in it, tests aside; more are sorted into folders by theme, of three code files or more, not by kind (`utils`, `helpers`, `hooks`). A file name does not repeat its folder, unless it says nothing without it: `edge-path/grid.ts`, not `edge-path/edge-path-grid.ts`.
 Why: in a long file the reader searches for the part they came for.
 Bad: one `edit-fields.tsx` with sixteen components. Good: `edit-fields/index.ts`, `edit-fields/text-field.tsx`, `edit-fields/type-cell.tsx`.
 
@@ -210,9 +210,9 @@ Why: `'../../../common/x'` does not say where it leads, and moving the file brea
 Bad: `import { formatDate } from '../../common/format';`. Good: `import { formatDate } from '@/common/format';`.
 
 ## 18. A comment says why
-A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. A comment about a function stands above that function, not above a type next to it. A comment of several lines opens and closes on lines of its own. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
+A comment gives the reason the code cannot state: up to three lines of 120 characters, in English unless a written project rule says otherwise, without task or requirement numbers. It starts with a capital letter; a name from the code stands in backquotes and keeps its case: ``// `save()` waits for the queue``. A comment about a function stands above that function, not above a type next to it. A comment of several lines opens and closes on lines of its own. A link that fits no line may be wider. Names say what the code does: a comment that repeats it is deleted, not translated.
 Why: a task number tells the reader nothing, and a retelling drifts away from the code.
-Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // the server counts attempts from one`.
+Bad: `attempt += 1; // adds one to attempt (TASK-42)`. Good: `attempt += 1; // The server counts attempts from one`.
 
 ## 19. No `!` on a value that may be missing
 Check the value, or have it arrive ready: a function returns the record it found, not its index. The exception is a hot loop over indexes computed on the line above; the project lists such files in its linter config.
@@ -230,9 +230,9 @@ if (entry === undefined) {
 ```
 
 ## 20. A test checks one behaviour
-A test body has up to 40 lines and up to ten checks, with a blank line between arrange, act and assert; a shared setup is a named function, and a helper that several test files need lives in one shared module. In a table of cases `it.each` with one `%s` in the title takes rows `[name, { … }]`; when the title shows several fields, use a list of objects and a loop with a template title. Compare the values as one object whose fields say what they are.
+A test body has up to 40 lines and up to ten checks, with a blank line between arrange, act and assert; a shared setup is a named function, and a helper that several test files need lives in one shared module. In a table of cases `it.each` with one `%s` in the title takes rows `[name, { … }]`; when the title shows several fields, use a list of objects and a loop with a template title. Compare the values as one object whose fields say what they are. A test title, a row label of a table and an `expect` message say what the program does, in English unless a written project rule says otherwise, start with a small letter and carry no task or requirement number.
 Why: when a test with twenty checks fails, nobody can tell what broke.
-Bad: `expect([count, isShown]).toEqual([2, false]);`. Good: `expect({ nodeCount, isDialogShown }).toEqual({ nodeCount: 2, isDialogShown: false });`.
+Bad: `expect([count, isShown]).toEqual([2, false]);`. Good: `expect({ nodeCount, isDialogShown }).toEqual({ nodeCount: 2, isDialogShown: false });`. Bad: `it('TASK-42: check save')`. Good: `it('keeps the draft after a refused save')`.
 ```ts
 // Bad: two behaviours in one test
 it('creates a schema', async () => {
@@ -276,5 +276,5 @@ Why: each is a habit with two spellings, and one of them is enough.
 
 ## What ESLint checks
 The numbers above are defaults: a project may set its own in its linter; the length limit of rule 6 does not apply to `describe` and `it`, a test has its own (rule 20).
-No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 (beyond `interface` for an object) and 2, the three-part limit of rule 4, a bare value held in a variable or hidden in `...rest` (7), a yes/no name on a value that is not yes/no (8: needs types and a rule of your own), the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter and a letter with a number (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file (15), comments, their place and the shape of one of several lines (18), the length and checks of a test, its table of cases and helpers repeated across files (20), import groups, and error fields added other than by `Object.assign` (21).
+No ready rule of ESLint or typescript-eslint checks the following, so check it by reading or by a rule of your own: rules 1 (beyond `interface` for an object) and 2, the three-part limit of rule 4, a bare value held in a variable or hidden in `...rest` (7), a yes/no name on a value that is not yes/no (8: needs types and a rule of your own), the name of a yes/no method or arrow, or of a function with no written `boolean` result (8), whole words beyond one letter and a letter with a number (9), units, and a number inside an object or a JSX prop (10), the length of a ternary (14), one component in a file, the size and theme of a folder and a file name that repeats it (15), what a comment says, backquotes around a name in it, its place and the shape of one of several lines (18), the length and checks of a test, the language, first letter and numbers of its title, its table of cases and helpers repeated across files (20), import groups, and error fields added other than by `Object.assign` (21).
 The ready setup is `typescript.eslint.js` next to this file in the engine.

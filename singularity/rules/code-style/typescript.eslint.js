@@ -12,11 +12,12 @@ const LIMIT = {
   functionLines: 60,
   componentLines: 100,
   fileLines: 300,
+  testFileLines: 1000,
 };
 
-const HOT_LOOP_FILES = ['src/geometry/route.ts']; // a placeholder: each project lists its own
+const HOT_LOOP_FILES = ['src/geometry/route.ts']; // A placeholder: each project lists its own
 
-// a project adds the names and calls that its files, APIs and libraries force on it
+// A project adds the names and calls that its files, APIs and libraries force on it
 const FOREIGN_NAMES = '^(checked|disabled|ok|open|readOnly|required|selected)$';
 const FOREIGN_CALLS = '/^(addEventListener|removeEventListener|toggle)$/';
 
@@ -26,7 +27,7 @@ const YES_NO_NAME = {
   prefix: ['is', 'has', 'can', 'should', 'IS_', 'HAS_', 'CAN_', 'SHOULD_'],
 };
 
-// a name padded to differ from its neighbour; a lone `_` and `_unused` stay
+// A name padded to differ from its neighbour; a lone `_` and `_unused` stay
 const PADDED = '[name=/.[_$]$/]';
 const DECLARED_NAMES = [
   'Identifier.id',
@@ -43,7 +44,7 @@ const DECLARED_NAMES = [
 
 const DECLARATIONS = ['const', 'let', 'var'];
 const BLOCKS = ['if', 'for', 'while', 'do', 'switch', 'try'];
-// a call statement that carries a function body: with several lines it is a block too (rule 3)
+// A call statement that carries a function body: with several lines it is a block too (rule 3)
 const CALL_WITH_BODY =
   'CallExpression:has(> :matches(ArrowFunctionExpression, FunctionExpression)[body.type="BlockStatement"])';
 const BODY_CALL =
@@ -51,7 +52,7 @@ const BODY_CALL =
 const BODY_CALL_BLOCK = { selector: BODY_CALL, lineMode: 'multiline' };
 const CONDITIONAL = ':matches(IfStatement, WhileStatement, DoWhileStatement, ForStatement, ConditionalExpression)';
 
-// each message starts with the number of its rule: one ESLint rule carries several of them
+// Each message starts with the number of its rule: one ESLint rule carries several of them
 const RESTRICTED_SYNTAX = [
   {
     message: '7: name the argument',
@@ -122,7 +123,7 @@ export default [
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { '@stylistic': stylistic, '@typescript-eslint': tseslint.plugin },
     rules: {
-      // rules 3 to 6
+      // Rules 3 to 6
       curly: ['error', 'all'],
       '@stylistic/padding-line-between-statements': [
         'error',
@@ -138,7 +139,7 @@ export default [
       'no-nested-ternary': 'error',
       'max-lines-per-function': linesOfCode(LIMIT.functionLines),
 
-      // rules 7, 9 and 10
+      // Rules 7, 9 and 10
       'max-params': ['error', LIMIT.parameters],
       'id-length': ['error', { min: 2, exceptions: ['i', 'x', 'y', 't', '_'], properties: 'never' }],
       '@typescript-eslint/no-magic-numbers': [
@@ -153,24 +154,32 @@ export default [
         },
       ],
 
-      // rules 11 and 15
+      // Rules 11 and 15
       'no-multi-assign': 'error',
       'no-return-assign': ['error', 'always'],
       'no-cond-assign': ['error', 'always'],
-      // a comma operator in parentheses is still two actions on one line
+      // A comma operator in parentheses is still two actions on one line
       'no-sequences': ['error', { allowInParentheses: false }],
       'one-var': ['error', 'never'],
       'no-useless-return': 'error',
-      // every line counts, blank ones and comments too: the reader scrolls through all of them
+      // Every line counts, blank ones and comments too: the reader scrolls through all of them
       'max-lines': ['error', { max: LIMIT.fileLines }],
 
-      // rule 17: leave it off in a project that has no short path to its root
+      // Rule 17: leave it off in a project that has no short path to its root
       'no-restricted-imports': [
         'error',
         { patterns: [{ regex: '^\\.\\.(/|$)', message: '17: import from the root' }] },
       ],
 
-      // rules 19 and 21
+      // Rule 18; `prettier-ignore` and `v8 ignore` are orders to a tool, which reads them only as written.
+      // The rule skips the other directives itself.
+      'capitalized-comments': [
+        'error',
+        'always',
+        { ignoreConsecutiveComments: true, ignorePattern: 'prettier-ignore|v8 ignore' },
+      ],
+
+      // Rules 19 and 21
       '@typescript-eslint/no-non-null-assertion': 'error',
       eqeqeq: ['error', 'always'],
       'no-negated-condition': 'error',
@@ -178,16 +187,16 @@ export default [
       'prefer-template': 'error',
       'no-implicit-coercion': ['error', { boolean: true, number: true, string: true }],
 
-      // rules 7, 8, 9, 11, 12, 13, 16 and 21
+      // Rules 7, 8, 9, 11, 12, 13, 16 and 21
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
     },
   },
   {
-    // these need types
+    // These need types
     files: ['**/*.{ts,tsx,mts,cts}'],
     languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true } },
     rules: {
-      // rule 1
+      // Rule 1
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       '@typescript-eslint/naming-convention': [
         'error',
@@ -213,7 +222,7 @@ export default [
     files: ['**/*.{test,spec}.*'],
     rules: {
       'max-lines-per-function': 'off',
-      'max-lines': 'off',
+      'max-lines': ['error', { max: LIMIT.testFileLines }],
       '@typescript-eslint/no-magic-numbers': 'off',
     },
   },
