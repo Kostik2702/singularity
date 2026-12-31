@@ -56,6 +56,9 @@ TypeScript), and every client gets them without being asked (SING-126).
   installed and the installer exits 1.
 * `mb uninstall` now removes the Codex block too, and its own files in
   `~/.claude/rules/`.
+* The team-lead skill: a risk named in a report gets an outcome before
+  `mb board accept`, and one about another system is closed only by a green CI
+  run there (SING-141).
 
 ---
 

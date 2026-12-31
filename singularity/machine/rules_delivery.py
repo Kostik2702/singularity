@@ -112,6 +112,8 @@ DELIVERIES: list[tuple[str, str, Path, str]] = [
      AGENTS / "web-implementer.md", "Style self-check"),
     ("a code style break is fixed before acceptance", "skill",
      SKILLS / "team-lead" / "SKILL.md", "accepted only after a style check"),
+    ("a risk named in the report gets an outcome before acceptance", "skill",
+     SKILLS / "team-lead" / "SKILL.md", "gets an outcome of yours"),
 
     # --- every subagent: preamble sections 1-2 are the mandatory minimum -----
     ("a claim of absence requires a control", "preamble §2", PREAMBLE,
